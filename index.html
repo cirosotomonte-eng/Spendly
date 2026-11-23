@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.115.0';
-const BUILD_TIME = '21 Nov 2026 3:46 PM AEDT';
+const APP_VERSION = '2.116.0';
+const BUILD_TIME = '24 Nov 2026 8:24 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -14593,9 +14593,16 @@ function isRecurringDueOn(r, dateStr) {
     return d.getDate() === r.monthDay;
   }
   if (r.frequency === 'quarterly' && r.nextDate) {
+    // Quarterly = every 3 CALENDAR months (89–92 days), NOT a fixed 91-day cycle.
+    // A 91-day modulo drifts: e.g. Aug 24 → Nov 24 is 92 days, so 92 % 91 ≠ 0 and the
+    // occurrence the list shows as "due today" never fires. Step from nextDate by
+    // +3 months (matching getRecNextDate / every other quarterly advance) and require
+    // an exact landing on this date.
     const base = new Date(r.nextDate + 'T00:00:00');
-    const diffDays = Math.round((d - base) / 86400000);
-    return diffDays >= 0 && diffDays % 91 === 0;
+    if (d < base) return false;
+    const probe = new Date(base);
+    while (probe < d) probe.setMonth(probe.getMonth() + 3);
+    return dateToStr(probe) === dateStr;
   }
   if (r.frequency === 'yearly' && r.nextDate) {
     const base = new Date(r.nextDate + 'T00:00:00');

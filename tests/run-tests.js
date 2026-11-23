@@ -6002,6 +6002,33 @@ await check('header projected-savings strip shows protected vs other breakdown',
     'header strip breakdown names both groups');
 });
 
+// ── v2.116.0 — quarterly recurring due-check uses calendar months, not 91 days ──
+await check('quarterly recurring fires on calendar-quarter dates (not a 91-day cycle)', () => {
+  const base = '2026-08-24';
+  const due = '2026-11-24';     // base + 3 calendar months = 92 days
+  const notDue = '2026-11-25';
+  const r = { frequency:'quarterly', nextDate: base, amount: 100 };
+  // The exact bug: Aug 24 → Nov 24 is 92 days, so the old `% 91` check rejected it.
+  const diffDays = Math.round((new Date(due + 'T00:00:00') - new Date(base + 'T00:00:00')) / 86400000);
+  assertTrue(diffDays === 92 && diffDays % 91 !== 0, 'the gap is 92 days — old 91-day modulo would miss it');
+  assertTrue(ctx.isRecurringDueOn(r, due), 'due exactly 3 calendar months after nextDate');
+  assertTrue(!ctx.isRecurringDueOn(r, notDue), 'not due the day after');
+  assertTrue(ctx.isRecurringDueOn(r, '2027-02-24'), 'due 6 calendar months after too');
+  assertTrue(!ctx.isRecurringDueOn(r, '2026-08-23'), 'not due before nextDate');
+  // A quarter that spans a 90-day stretch (e.g. a 28-day Feb) also lands exactly.
+  const r3 = { frequency:'quarterly', nextDate:'2026-12-01', amount: 50 };
+  assertTrue(ctx.isRecurringDueOn(r3, '2027-03-01'), 'Dec 1 → Mar 1 (90 days) is due');
+  assertTrue(!ctx.isRecurringDueOn(r3, '2027-03-02'), 'Mar 2 is not due');
+  // The due-check and the displayed next date agree: whatever getRecNextDate shows as
+  // today's occurrence, isRecurringDueOn must also accept — the exact bug (list says
+  // "today" but Apply won't fire). Verified across a year of calendar-quarter steps.
+  for (let k = 0; k <= 4; k++) {
+    const occ = new Date('2026-08-24T00:00:00'); occ.setMonth(occ.getMonth() + 3 * k);
+    const occStr = [occ.getFullYear(), String(occ.getMonth()+1).padStart(2,'0'), String(occ.getDate()).padStart(2,'0')].join('-');
+    assertTrue(ctx.isRecurringDueOn(r, occStr), 'calendar-quarter step ' + k + ' (' + occStr + ') is due');
+  }
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
