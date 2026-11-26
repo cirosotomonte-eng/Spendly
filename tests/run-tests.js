@@ -6029,6 +6029,25 @@ await check('quarterly recurring fires on calendar-quarter dates (not a 91-day c
   }
 });
 
+// ── v2.117.0 — daily quote rolls at midnight in the configured timezone ──────
+await check('daily quote uses the configured timezone, not the device clock', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  assertTrue(html.includes('state.timezone') && /timeZone:\s*tz/.test(html),
+    'getDailyQuote derives the day from state.timezone');
+  // Two zones 24h apart (UTC+14 vs UTC-10) are always on different calendar dates,
+  // so the configured timezone must produce different quotes. The old device-clock
+  // logic ignored state.timezone and returned the same quote for both.
+  ctx.state = buildMockState();
+  ctx.state.timezone = 'Pacific/Kiritimati';   // UTC+14
+  const qAhead = ctx.getDailyQuote();
+  ctx.state.timezone = 'Pacific/Honolulu';     // UTC-10
+  const qBehind = ctx.getDailyQuote();
+  assertTrue(qAhead !== qBehind, 'quote respects the configured-timezone date boundary');
+  // Stable within a timezone.
+  ctx.state.timezone = 'Australia/Sydney';
+  assertTrue(ctx.getDailyQuote() === ctx.getDailyQuote(), 'same timezone → same quote');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
