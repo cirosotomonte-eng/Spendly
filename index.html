@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.117.0';
-const BUILD_TIME = '26 Nov 2026 5:54 PM AEDT';
+const APP_VERSION = '2.118.0';
+const BUILD_TIME = '28 Nov 2026 11:00 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -15879,8 +15879,76 @@ function closeGcImageViewer() {
 }
 
 // ── Render Gift Cards ─────────────────────────────────────────────────────────
+// ── This week's gift-card offers ────────────────────────────────────────────
+// Populated weekly (Wednesday) by the giftcard-offers Supabase function; the app
+// just reads the public giftcard_offers table with the anon key. External data,
+// so every field is HTML-escaped and only http(s) source links are opened.
+let _giftOffers = undefined;       // undefined = not loaded; null = none/failed; object = data
+let _giftOffersLoading = false;
+let _giftOffersCollapsed = false;
+function _escO(s){ return String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function _fmtOfferDate(s){
+  if(!s) return '';
+  const d = new Date((''+s).slice(0,10)+'T00:00:00');
+  if(isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+}
+async function loadGiftCardOffers(force){
+  if(_giftOffersLoading) return;
+  if(_giftOffers !== undefined && !force) return;
+  _giftOffersLoading = true;
+  try{
+    const res = await fetch(SB_URL + '/rest/v1/giftcard_offers?id=eq.current&select=data,updated_at', {
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+    });
+    _giftOffers = res.ok ? (((await res.json())[0] || {}).data || null) : null;
+  }catch(e){ _giftOffers = null; }
+  _giftOffersLoading = false;
+  if(state.currentTab === 'giftcards') renderContent();
+}
+function giftOffersHTML(){
+  const d = _giftOffers;
+  const count = (d && Array.isArray(d.offers)) ? d.offers.length : 0;
+  const updated = (d && d.weekOf) ? 'Week of ' + _fmtOfferDate(d.weekOf) : (d && d.updatedAt) ? 'Updated ' + _fmtOfferDate(d.updatedAt) : '';
+  let body;
+  if(_giftOffers === undefined){
+    body = '<div style="font-size:12px;color:var(--muted);padding:6px 0">Loading this week\'s offers…</div>';
+  } else if(count === 0){
+    body = '<div style="font-size:12px;color:var(--muted);padding:6px 0">No offers available right now — check back Wednesday.</div>';
+  } else {
+    body = d.offers.map(o => {
+      const deal = o.deal || [ (o.discountPct? o.discountPct+'% off':''), (o.bonusPoints? o.bonusPoints+' pts':'') ].filter(Boolean).join(' + ');
+      const validity = (o.validFrom||o.validTo) ? [ _fmtOfferDate(o.validFrom), _fmtOfferDate(o.validTo) ].filter(Boolean).join(' – ') : '';
+      const meta = [validity, o.channel, o.notes].filter(Boolean).map(_escO).join(' · ');
+      const icon = /woolworth/i.test(o.retailer||'')?'🟢':/coles/i.test(o.retailer||'')?'🔴':'🏷️';
+      const url = (typeof o.source==='string' && /^https?:\/\//.test(o.source)) ? o.source : '';
+      const clickAttr = url ? ' data-url="'+_escO(url)+'" onclick="window.open(this.dataset.url,\'_blank\',\'noopener\')" style="cursor:pointer"' : '';
+      return '<div'+clickAttr+' style="display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--surface2)">' +
+        '<div style="font-size:18px;width:24px;text-align:center;flex-shrink:0">'+icon+'</div>' +
+        '<div style="flex:1;min-width:0">' +
+          '<div style="font-size:13px;font-weight:600;color:var(--text)">'+_escO(o.retailer||'')+(o.giftCard?' · '+_escO(o.giftCard):'')+'</div>' +
+          (deal?'<div style="font-size:12px;color:var(--accent);font-weight:600">'+_escO(deal)+(o.program?' <span style="color:var(--muted);font-weight:500">('+_escO(o.program)+')</span>':'')+'</div>':'') +
+          (meta?'<div style="font-size:10px;color:var(--muted);margin-top:1px">'+meta+'</div>':'') +
+        '</div>' +
+        (url?'<div style="font-size:12px;color:var(--muted);flex-shrink:0;align-self:center">↗</div>':'') +
+      '</div>';
+    }).join('');
+  }
+  return '<div style="background:var(--surface);border-radius:var(--r);padding:14px 16px;margin-bottom:14px">' +
+    '<div onclick="_giftOffersCollapsed=!_giftOffersCollapsed;renderContent()" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer">' +
+      '<div style="font-size:13px;font-weight:700;color:var(--text)">🛒 This week\'s offers'+(count?' <span style="color:var(--muted);font-weight:500">('+count+')</span>':'')+'</div>' +
+      '<div style="font-size:11px;color:var(--muted)">'+_escO(updated)+' '+(_giftOffersCollapsed?'▸':'▾')+'</div>' +
+    '</div>' +
+    (_giftOffersCollapsed ? '' :
+      '<div style="margin-top:8px">'+body+'</div>' +
+      (count?'<div style="font-size:10px;color:var(--muted);margin-top:8px;padding-top:6px;border-top:1px solid var(--surface2)">Informational only — tap an offer to confirm terms at the source before buying.</div>':'')
+    ) +
+  '</div>';
+}
+
 function renderGiftCards() {
   const el = document.getElementById('content');
+  loadGiftCardOffers();   // fetch once per session; re-renders when it lands
   const allCards = state.giftCards || [];
   const walletQuery = (_tabSearch['wallet'] || '').toLowerCase().trim();
   const cards = walletQuery ? allCards.filter(c => (c.name||'').toLowerCase().includes(walletQuery) || (c.type||'').toLowerCase().includes(walletQuery)) : allCards;
@@ -15891,7 +15959,7 @@ function renderGiftCards() {
   const walletHeaderOpts = { tabKey:'wallet', searchPlaceholder:'Search cards…', onSearch:true, actions:[{svg:SVG_PLUS,onclick:'openAddGiftCard()',title:'Add card'}] };
 
   if (allCards.length === 0) {
-    el.innerHTML = tabHeader('Wallet', walletHeaderOpts) + '<div class="empty"><div class="empty-icon">🎁</div><div class="empty-text">No cards yet</div><div class="empty-sub">Tap + to add a gift card, voucher, promo code or store credit</div></div>';
+    el.innerHTML = tabHeader('Wallet', walletHeaderOpts) + giftOffersHTML() + '<div class="empty"><div class="empty-icon">🎁</div><div class="empty-text">No cards yet</div><div class="empty-sub">Tap + to add a gift card, voucher, promo code or store credit</div></div>';
     return;
   }
 
@@ -15924,7 +15992,7 @@ function renderGiftCards() {
   const totalBalance = (allCards.filter(c=>!c.used&&c.type!=='promo')).reduce((s,c)=>s+c.balance,0);
   const expiringSoon = (allCards.filter(c=>!c.used)).filter(c => c.expiryDate && (new Date(c.expiryDate+'T00:00:00')-today)/86400000 <= 30).length;
 
-  let html = tabHeader('Wallet', walletHeaderOpts) + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">' +
+  let html = tabHeader('Wallet', walletHeaderOpts) + giftOffersHTML() + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px">' +
     '<div style="background:var(--surface);border-radius:var(--r);padding:12px 14px">' +
       '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:4px">Total balance</div>' +
       '<div style="font-size:22px;font-weight:700">' + fmtF(totalBalance) + '</div>' +

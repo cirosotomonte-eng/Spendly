@@ -6048,6 +6048,29 @@ await check('daily quote uses the configured timezone, not the device clock', ()
   assertTrue(ctx.getDailyQuote() === ctx.getDailyQuote(), 'same timezone → same quote');
 });
 
+// ── v2.118.0 — Gift Cards tab: weekly offers section ─────────────────────────
+await check('gift-card offers render from the offers feed, with escaping', () => {
+  // Populated state renders each offer with retailer/deal/source.
+  ctx._giftOffers = { weekOf:'2026-11-25', updatedAt:'2026-11-26T00:00:00Z', offers:[
+    { retailer:'Woolworths', giftCard:'The Good Guys', deal:'10% off', discountPct:10, program:'Everyday Rewards', channel:'in-store', validFrom:'2026-11-26', validTo:'2026-12-02', source:'https://pointhacks.com.au/weekly-gift-card-offers', notes:'' },
+    { retailer:'Coles', giftCard:'Myer', bonusPoints:2000, program:'Flybuys', source:'https://www.ozbargain.com.au/', notes:'<script>x</script>' },
+  ]};
+  ctx._giftOffersCollapsed = false;
+  const h = ctx.giftOffersHTML();
+  assertTrue(h.includes("This week's offers") && h.includes('(2)'), 'section header with count');
+  assertTrue(h.includes('Woolworths') && h.includes('The Good Guys') && h.includes('10% off'), 'Woolworths offer shown');
+  assertTrue(h.includes('Coles') && h.includes('2000 pts'), 'Coles bonus-points offer shown');
+  assertTrue(h.includes('pointhacks.com.au'), 'source link carried');
+  assertTrue(!h.includes('<script>x</script>') && h.includes('&lt;script&gt;'), 'external text is HTML-escaped');
+
+  // Empty feed shows a friendly placeholder, not a crash.
+  ctx._giftOffers = null;
+  assertTrue(ctx.giftOffersHTML().includes('No offers available'), 'empty feed placeholder');
+  // Loading state.
+  ctx._giftOffers = undefined;
+  assertTrue(ctx.giftOffersHTML().includes('Loading'), 'loading placeholder');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
