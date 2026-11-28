@@ -5714,7 +5714,7 @@ await check('the Savings-this-cycle section shows target % and projected % of bu
   assertTrue(/\(_sb\.target \/ budget\) \* 100/.test(html), 'target % = savings target ÷ budget');
   assertTrue(/\(_sb\.adjustedTotal \/ budget\) \* 100/.test(html), 'projected % = adjusted savings ÷ budget');
   assertTrue(html.includes('Of budget targeted') && html.includes('On track to save'), 'targeted + on-track labels render');
-  assertTrue(html.includes('🔒 Protected') && html.includes('Other goals'), 'protected-vs-rest breakdown labels render');
+  assertTrue(html.includes('🔒 Must save') && html.includes('Other goals'), 'protected-vs-rest breakdown labels render');
 });
 
 await check('both finished-card sections (used + expired) collapse by default and only render rows when expanded', () => {
@@ -5972,7 +5972,7 @@ await check('savings breakdown splits on-track into protected (always-full) vs r
   // The home tab renders the three-way split with amounts + %.
   ctx.renderDashboard();
   const out = ctx.document.getElementById('content').innerHTML;
-  assertTrue(out.includes('On track to save') && out.includes('🔒 Protected') && out.includes('Other goals'),
+  assertTrue(out.includes('On track to save') && out.includes('🔒 Must save') && out.includes('Other goals'),
     'home tab shows total / always-full / other-goals breakdown');
 });
 
@@ -5998,7 +5998,7 @@ await check('header projected-savings strip shows protected vs other breakdown',
   ];
   ctx.updateHeader();
   const bd = ctx.document.getElementById('projSaveBreakdown').innerHTML;
-  assertTrue(bd.includes('🔒 Protected') && bd.includes('Other goals'),
+  assertTrue(bd.includes('🔒 Must save') && bd.includes('Other goals'),
     'header strip breakdown names both groups');
 });
 
@@ -6088,7 +6088,7 @@ await check('header strip shows the uncovered overspend (shortfall) figure', () 
   ctx.updateHeader();
   const bd = ctx.document.getElementById('projSaveBreakdown').innerHTML;
   assertTrue(bd.includes("Can't come from savings"), 'banner shows the shortfall line');
-  assertTrue(bd.includes('🔒 Protected') && !bd.includes('Always save full'), 'protected label renamed to "Protected"');
+  assertTrue(bd.includes('🔒 Must save') && !bd.includes('Protected'), 'label renamed to "Must save"');
 
   // Within budget → no shortfall line.
   ctx.state.expenses = [];

@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.120.0';
-const BUILD_TIME = '29 Nov 2026 10:03 AM AEDT';
+const APP_VERSION = '2.121.0';
+const BUILD_TIME = '29 Nov 2026 10:53 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -1834,7 +1834,7 @@ async function applyUpdate() {
     <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:14px">
       <div id="recSavingProtectedCheck" onclick="toggleRecSavingProtected()" style="width:22px;height:22px;border-radius:6px;background:var(--surface3);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:#fff;flex-shrink:0;margin-top:1px"></div>
       <div>
-        <div style="font-size:13px">🔒 Protected — always save in full</div>
+        <div style="font-size:13px">🔒 Must save — always save in full</div>
         <div style="font-size:11px;color:var(--muted);margin-top:1px">Don't reduce this saving when you're over budget — the shortfall comes out of your other savings instead.</div>
       </div>
     </div>
@@ -4492,7 +4492,7 @@ function updateHeader() {
             : '';
           // Protected vs other goals split (only when there's a protected goal).
           const splitLines = (_prot > 0.005 && budget > 0)
-            ? '<div style="display:flex;justify-content:space-between' + (overLine ? ';margin-top:5px' : '') + '"><span>🔒 Protected</span><span style="color:var(--text);font-weight:600">' + fmt(_prot) + ' · ' + _pp(_prot) + '</span></div>' +
+            ? '<div style="display:flex;justify-content:space-between' + (overLine ? ';margin-top:5px' : '') + '"><span>🔒 Must save</span><span style="color:var(--text);font-weight:600">' + fmt(_prot) + ' · ' + _pp(_prot) + '</span></div>' +
               '<div style="display:flex;justify-content:space-between;margin-top:3px"><span>🎯 Other goals</span><span style="color:var(--text);font-weight:600">' + fmt(Math.round((_sb.adjustedTotal - _prot) * 100) / 100) + ' · ' + _pp(Math.round((_sb.adjustedTotal - _prot) * 100) / 100) + '</span></div>'
             : '';
           if (overLine || splitLines) {
@@ -6486,7 +6486,7 @@ function renderDashboard() {
       let t = '<div style="background:var(--surface);border-radius:var(--r);padding:14px;margin-bottom:14px">' +
         '<div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px">💚 Savings this cycle</div>' +
         (_ovS > 0.005
-          ? '<div style="font-size:11px;color:var(--orange);margin-bottom:10px;line-height:1.5">You\'re ' + fmt(_ovS) + ' over budget — unprotected savings are trimmed proportionally to what you can actually fund' + (_sb.protectedTotal > 0.005 ? '. 🔒 Protected savings stay at their full amount' : '') + '.</div>'
+          ? '<div style="font-size:11px;color:var(--orange);margin-bottom:10px;line-height:1.5">You\'re ' + fmt(_ovS) + ' over budget — other savings are trimmed proportionally to what you can actually fund' + (_sb.protectedTotal > 0.005 ? '. 🔒 Must-save goals stay at their full amount' : '') + '.</div>'
           : '<div style="font-size:11px;color:#34C759;margin-bottom:10px;line-height:1.5">✓ On track to fund every saving in full.</div>') +
         '<div style="display:grid;grid-template-columns:1fr auto auto;gap:6px 10px;font-size:11px;align-items:center">' +
           '<div style="color:var(--muted);font-weight:600">Goal</div>' +
@@ -6531,7 +6531,7 @@ function renderDashboard() {
           '</div>' +
           (_protTotal > 0.005
             ? '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;padding-left:2px">' +
-                '<span style="font-size:11px;color:var(--muted)">🔒 Protected</span>' +
+                '<span style="font-size:11px;color:var(--muted)">🔒 Must save</span>' +
                 '<span style="font-size:11px;font-weight:600;color:var(--text)">' + fmt(_protTotal) + ' · ' + _pp(_protPct) + '</span>' +
               '</div>' +
               '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:3px;padding-left:2px">' +
@@ -6544,7 +6544,7 @@ function renderDashboard() {
       // Overspend that the (non-protected) savings can't absorb — floored at $0, the rest
       // of the gap has to come from somewhere other than savings.
       if (_sb.uncovered > 0.005) {
-        t += '<div style="margin-top:10px;padding:9px 11px;background:rgba(255,59,48,0.08);border:1px solid rgba(255,59,48,0.25);border-radius:8px;font-size:11px;color:var(--red);line-height:1.5">⚠️ <strong>' + fmt(_sb.uncovered) + '</strong> of your overspend can\'t come out of savings — your other goals are already at $0' + (_sb.protectedTotal > 0.005 ? ' and your 🔒 protected savings are locked' : '') + '. You\'ll need to cover this from somewhere else.</div>';
+        t += '<div style="margin-top:10px;padding:9px 11px;background:rgba(255,59,48,0.08);border:1px solid rgba(255,59,48,0.25);border-radius:8px;font-size:11px;color:var(--red);line-height:1.5">⚠️ <strong>' + fmt(_sb.uncovered) + '</strong> of your overspend can\'t come out of savings — your other goals are already at $0' + (_sb.protectedTotal > 0.005 ? ' and your 🔒 must-save goals are locked' : '') + '. You\'ll need to cover this from somewhere else.</div>';
       }
       t += '</div>';
       secSaveCycle = t;
