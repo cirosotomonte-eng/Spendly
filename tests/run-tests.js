@@ -6071,6 +6071,27 @@ await check('gift-card offers render from the offers feed, with escaping', () =>
   assertTrue(ctx.giftOffersHTML().includes('Loading'), 'loading placeholder');
 });
 
+// ── v2.119.0 — banner shows the overspend from "Savings this cycle" ──────────
+await check('header strip surfaces the over-budget amount when overspent', () => {
+  ctx.state = buildMockState();
+  const today = ctx.todayStr();
+  ctx.state.cycleDay = 1; ctx.state.viewingCycleOffset = 0; ctx.state.budget = 2000;
+  // Spend well over budget this cycle.
+  ctx.state.expenses = [{ id:'e1', date: today, name:'Big', amount: 2600, categoryId:'cat1' }];
+  ctx.state.savingsCategories = [{ id:'g1', name:'Mortgage', icon:'🏠', status:'active' }];
+  ctx.state.recurringSavings = [{ id:'r1', name:'Mortgage', amount:400, savingsGoalId:'g1', active:true, monthDay:1, frequency:'monthly', protectedFromAdjustment:false }];
+  ctx.state.savingsDeposits = [{ id:'d1', date: today, type:'deposit', catId:'g1', amount:400, recurringId:'r1' }];
+  ctx.updateHeader();
+  const bd = ctx.document.getElementById('projSaveBreakdown').innerHTML;
+  assertTrue(bd.includes('Over budget'), 'banner shows an Over budget line when overspent');
+
+  // No overspend → no over-budget line.
+  ctx.state.expenses = [];
+  ctx.updateHeader();
+  const bd2 = ctx.document.getElementById('projSaveBreakdown').innerHTML;
+  assertTrue(!bd2.includes('Over budget'), 'no Over budget line when within budget');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');

@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.118.0';
-const BUILD_TIME = '28 Nov 2026 11:00 AM AEDT';
+const APP_VERSION = '2.119.0';
+const BUILD_TIME = '29 Nov 2026 9:04 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -4483,14 +4483,22 @@ function updateHeader() {
         const bdEl = document.getElementById('projSaveBreakdown');
         if (bdEl) {
           const _prot = _sb.protectedTotal;
-          if (_prot > 0.005 && budget > 0) {
-            const _rest = Math.round((_sb.adjustedTotal - _prot) * 100) / 100;
-            const _pp = v => (Math.round((v / budget) * 1000) / 10) + '%';
-            bdEl.innerHTML =
-              '<div style="display:flex;justify-content:space-between"><span>🔒 Always save full</span><span style="color:var(--text);font-weight:600">' + fmt(_prot) + ' · ' + _pp(_prot) + '</span></div>' +
-              '<div style="display:flex;justify-content:space-between;margin-top:3px"><span>🎯 Other goals</span><span style="color:var(--text);font-weight:600">' + fmt(_rest) + ' · ' + _pp(_rest) + '</span></div>';
+          const _pp = v => (Math.round((v / budget) * 1000) / 10) + '%';
+          // Over-budget line — the same overspend the home "Savings this cycle" section
+          // shows ("You're $X over budget"), surfaced in the banner on every tab.
+          const overLine = _ov > 0.005
+            ? '<div style="display:flex;justify-content:space-between;color:var(--orange);font-weight:700"><span>⚠️ Over budget</span><span>' + fmt(_ov) + '</span></div>'
+            : '';
+          // Protected vs other goals split (only when there's a protected goal).
+          const splitLines = (_prot > 0.005 && budget > 0)
+            ? '<div style="display:flex;justify-content:space-between' + (overLine ? ';margin-top:5px' : '') + '"><span>🔒 Always save full</span><span style="color:var(--text);font-weight:600">' + fmt(_prot) + ' · ' + _pp(_prot) + '</span></div>' +
+              '<div style="display:flex;justify-content:space-between;margin-top:3px"><span>🎯 Other goals</span><span style="color:var(--text);font-weight:600">' + fmt(Math.round((_sb.adjustedTotal - _prot) * 100) / 100) + ' · ' + _pp(Math.round((_sb.adjustedTotal - _prot) * 100) / 100) + '</span></div>'
+            : '';
+          if (overLine || splitLines) {
+            bdEl.innerHTML = overLine + splitLines;
             bdEl.style.display = 'block';
           } else {
+            bdEl.innerHTML = '';
             bdEl.style.display = 'none';
           }
         }
