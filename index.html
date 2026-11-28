@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.119.0';
-const BUILD_TIME = '29 Nov 2026 9:04 AM AEDT';
+const APP_VERSION = '2.120.0';
+const BUILD_TIME = '29 Nov 2026 10:03 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -911,8 +911,8 @@ async function applyUpdate() {
     <!-- Projected savings for the current cycle — visible on every tab, shrinks as you spend -->
     <div id="projSaveStrip" style="display:none;flex-direction:column;align-items:stretch;margin-top:10px;background:var(--surface);border-radius:12px;padding:10px 14px;border:1px solid var(--border)">
       <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
-        <div style="font-size:12px;font-weight:600;color:var(--text)">💚 On track to save:</div>
-        <div style="text-align:right;display:flex;align-items:baseline;gap:7px">
+        <div style="font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;flex-shrink:0">💚 On track to save:</div>
+        <div style="text-align:right;display:flex;align-items:baseline;gap:7px;min-width:0">
           <span id="projSaveAmount" style="font-size:19px;font-weight:800;color:#34C759">—</span>
           <span id="projSaveNote" style="font-size:11px;color:var(--muted)"></span>
         </div>
@@ -1834,7 +1834,7 @@ async function applyUpdate() {
     <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:14px">
       <div id="recSavingProtectedCheck" onclick="toggleRecSavingProtected()" style="width:22px;height:22px;border-radius:6px;background:var(--surface3);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:#fff;flex-shrink:0;margin-top:1px"></div>
       <div>
-        <div style="font-size:13px">🔒 Always save full amount</div>
+        <div style="font-size:13px">🔒 Protected — always save in full</div>
         <div style="font-size:11px;color:var(--muted);margin-top:1px">Don't reduce this saving when you're over budget — the shortfall comes out of your other savings instead.</div>
       </div>
     </div>
@@ -4484,14 +4484,15 @@ function updateHeader() {
         if (bdEl) {
           const _prot = _sb.protectedTotal;
           const _pp = v => (Math.round((v / budget) * 1000) / 10) + '%';
-          // Over-budget line — the same overspend the home "Savings this cycle" section
-          // shows ("You're $X over budget"), surfaced in the banner on every tab.
-          const overLine = _ov > 0.005
-            ? '<div style="display:flex;justify-content:space-between;color:var(--orange);font-weight:700"><span>⚠️ Over budget</span><span>' + fmt(_ov) + '</span></div>'
+          // Shortfall line — the same figure the home "Savings this cycle" section shows
+          // ("$X of your overspend can't come out of savings"): the part of the overspend
+          // that can't be absorbed by trimming other goals. Surfaced on every tab.
+          const overLine = _sb.uncovered > 0.005
+            ? '<div style="display:flex;justify-content:space-between;color:var(--red);font-weight:700"><span>⚠️ Can\'t come from savings</span><span>' + fmt(_sb.uncovered) + '</span></div>'
             : '';
           // Protected vs other goals split (only when there's a protected goal).
           const splitLines = (_prot > 0.005 && budget > 0)
-            ? '<div style="display:flex;justify-content:space-between' + (overLine ? ';margin-top:5px' : '') + '"><span>🔒 Always save full</span><span style="color:var(--text);font-weight:600">' + fmt(_prot) + ' · ' + _pp(_prot) + '</span></div>' +
+            ? '<div style="display:flex;justify-content:space-between' + (overLine ? ';margin-top:5px' : '') + '"><span>🔒 Protected</span><span style="color:var(--text);font-weight:600">' + fmt(_prot) + ' · ' + _pp(_prot) + '</span></div>' +
               '<div style="display:flex;justify-content:space-between;margin-top:3px"><span>🎯 Other goals</span><span style="color:var(--text);font-weight:600">' + fmt(Math.round((_sb.adjustedTotal - _prot) * 100) / 100) + ' · ' + _pp(Math.round((_sb.adjustedTotal - _prot) * 100) / 100) + '</span></div>'
             : '';
           if (overLine || splitLines) {
@@ -6530,7 +6531,7 @@ function renderDashboard() {
           '</div>' +
           (_protTotal > 0.005
             ? '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;padding-left:2px">' +
-                '<span style="font-size:11px;color:var(--muted)">🔒 Always save full</span>' +
+                '<span style="font-size:11px;color:var(--muted)">🔒 Protected</span>' +
                 '<span style="font-size:11px;font-weight:600;color:var(--text)">' + fmt(_protTotal) + ' · ' + _pp(_protPct) + '</span>' +
               '</div>' +
               '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:3px;padding-left:2px">' +

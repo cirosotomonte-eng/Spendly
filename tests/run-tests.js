@@ -5714,7 +5714,7 @@ await check('the Savings-this-cycle section shows target % and projected % of bu
   assertTrue(/\(_sb\.target \/ budget\) \* 100/.test(html), 'target % = savings target ÷ budget');
   assertTrue(/\(_sb\.adjustedTotal \/ budget\) \* 100/.test(html), 'projected % = adjusted savings ÷ budget');
   assertTrue(html.includes('Of budget targeted') && html.includes('On track to save'), 'targeted + on-track labels render');
-  assertTrue(html.includes('Always save full') && html.includes('Other goals'), 'protected-vs-rest breakdown labels render');
+  assertTrue(html.includes('🔒 Protected') && html.includes('Other goals'), 'protected-vs-rest breakdown labels render');
 });
 
 await check('both finished-card sections (used + expired) collapse by default and only render rows when expanded', () => {
@@ -5972,7 +5972,7 @@ await check('savings breakdown splits on-track into protected (always-full) vs r
   // The home tab renders the three-way split with amounts + %.
   ctx.renderDashboard();
   const out = ctx.document.getElementById('content').innerHTML;
-  assertTrue(out.includes('On track to save') && out.includes('Always save full') && out.includes('Other goals'),
+  assertTrue(out.includes('On track to save') && out.includes('🔒 Protected') && out.includes('Other goals'),
     'home tab shows total / always-full / other-goals breakdown');
 });
 
@@ -5998,7 +5998,7 @@ await check('header projected-savings strip shows protected vs other breakdown',
   ];
   ctx.updateHeader();
   const bd = ctx.document.getElementById('projSaveBreakdown').innerHTML;
-  assertTrue(bd.includes('Always save full') && bd.includes('Other goals'),
+  assertTrue(bd.includes('🔒 Protected') && bd.includes('Other goals'),
     'header strip breakdown names both groups');
 });
 
@@ -6071,25 +6071,30 @@ await check('gift-card offers render from the offers feed, with escaping', () =>
   assertTrue(ctx.giftOffersHTML().includes('Loading'), 'loading placeholder');
 });
 
-// ── v2.119.0 — banner shows the overspend from "Savings this cycle" ──────────
-await check('header strip surfaces the over-budget amount when overspent', () => {
+// ── v2.120.0 — banner surfaces the "can't come from savings" shortfall ───────
+await check('header strip shows the uncovered overspend (shortfall) figure', () => {
   ctx.state = buildMockState();
   const today = ctx.todayStr();
   ctx.state.cycleDay = 1; ctx.state.viewingCycleOffset = 0; ctx.state.budget = 2000;
-  // Spend well over budget this cycle.
+  // Overspend $600, and the only savings is PROTECTED, so the adjustable pool is $0 →
+  // the whole overspend is "uncovered" (can't come out of savings).
   ctx.state.expenses = [{ id:'e1', date: today, name:'Big', amount: 2600, categoryId:'cat1' }];
   ctx.state.savingsCategories = [{ id:'g1', name:'Mortgage', icon:'🏠', status:'active' }];
-  ctx.state.recurringSavings = [{ id:'r1', name:'Mortgage', amount:400, savingsGoalId:'g1', active:true, monthDay:1, frequency:'monthly', protectedFromAdjustment:false }];
+  ctx.state.recurringSavings = [{ id:'r1', name:'Mortgage', amount:400, savingsGoalId:'g1', active:true, monthDay:1, frequency:'monthly', protectedFromAdjustment:true }];
   ctx.state.savingsDeposits = [{ id:'d1', date: today, type:'deposit', catId:'g1', amount:400, recurringId:'r1' }];
+  // Matches the breakdown the home section uses.
+  const bd0 = ctx.getCycleSavingsBreakdown(600);
+  assertTrue(bd0.uncovered > 0.005, 'breakdown reports an uncovered shortfall');
   ctx.updateHeader();
   const bd = ctx.document.getElementById('projSaveBreakdown').innerHTML;
-  assertTrue(bd.includes('Over budget'), 'banner shows an Over budget line when overspent');
+  assertTrue(bd.includes("Can't come from savings"), 'banner shows the shortfall line');
+  assertTrue(bd.includes('🔒 Protected') && !bd.includes('Always save full'), 'protected label renamed to "Protected"');
 
-  // No overspend → no over-budget line.
+  // Within budget → no shortfall line.
   ctx.state.expenses = [];
   ctx.updateHeader();
-  const bd2 = ctx.document.getElementById('projSaveBreakdown').innerHTML;
-  assertTrue(!bd2.includes('Over budget'), 'no Over budget line when within budget');
+  assertTrue(!ctx.document.getElementById('projSaveBreakdown').innerHTML.includes("Can't come from savings"),
+    'no shortfall line when within budget');
 });
 
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
