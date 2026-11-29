@@ -1944,6 +1944,41 @@ await check('computeCycleSurplus() excludes an open (not-yet-closed) statement f
   assertTrue(Math.abs(cs.ccCycleTotal - 300) < 0.01, 'only the CLOSED statement ($300) counts as owed this cycle; the open $4000 Amex is excluded');
 });
 
+await check('a shortfall with only fixed (mortgage) pending items does not gate payment — nothing is distributable so Pay must stay open', () => {
+  // The deadlock: 3 pending mortgage payments + a shortfall. Distribution only
+  // adjusts non-mortgage goals, so with nothing eligible the "distribute first"
+  // lock can never clear — mortgage payments must stay payable.
+  ctx.state = buildMockState();
+  ctx.state.savingsCategories.push({ id: 'gMort', name: 'Home savings', icon: '🏠' });
+  const sceStr = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
+  const mortOnly = [
+    { id: 'pm1', goalId: 'gMort', amount: 875, dueDate: sceStr },
+    { id: 'pm2', goalId: 'gMort', amount: 875, dueDate: sceStr },
+    { id: 'pm3', goalId: 'gMort', amount: 875, dueDate: sceStr },
+  ];
+  const cs = ctx.computeCycleSurplus(mortOnly, 500, sceStr, 0); // salary 500 « mortgage → shortfall
+  assertEqual(cs.eligiblePending.length, 0, 'mortgage items are fixed, nothing is eligible to distribute');
+  assertEqual(cs.mortgagePending.length, 3, 'all three mortgage items are classified as fixed');
+  assertTrue(cs.surplus < -0.01, 'there is a genuine shortfall');
+  const needsDistribute = Math.abs(cs.surplus) > 0.01 && cs.eligiblePending.length > 0;
+  assertEqual(needsDistribute, false, 'a shortfall with nothing eligible must NOT lock pay behind an impossible distribute step');
+});
+
+await check('a mortgage (fixed) pending item is never locked behind distribute even when eligible goals need distributing', () => {
+  ctx.state = buildMockState();
+  ctx.state.savingsCategories.push({ id: 'gMort2', name: 'Home savings', icon: '🏠' });
+  ctx.state.savingsCategories.push({ id: 'gHol2', name: 'Holiday', icon: '🏖️' });
+  const sceStr = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
+  const mort = { id: 'pmx', goalId: 'gMort2', amount: 875, dueDate: sceStr };
+  const holiday = { id: 'phx', goalId: 'gHol2', amount: 500, dueDate: sceStr };
+  const cs = ctx.computeCycleSurplus([mort, holiday], 300, sceStr, 0); // shortfall, one eligible
+  const needsDistribute = Math.abs(cs.surplus) > 0.01 && cs.eligiblePending.length > 0;
+  assertEqual(needsDistribute, true, 'with an eligible goal and a shortfall, distribute is genuinely needed');
+  // Per-item lock = needsDistribute && this item is eligible
+  assertTrue(!(needsDistribute && cs.eligiblePending.includes(mort)), 'the mortgage item must stay payable');
+  assertTrue(needsDistribute && cs.eligiblePending.includes(holiday), 'the holiday goal is the one that waits for distribution');
+});
+
 await check('openEditClosingBalance() and saveClosingBalance() correctly persist a manual entry', () => {
   ctx.state = buildMockState();
   ctx.state.currentTab = 'accounts';

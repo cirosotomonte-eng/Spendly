@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.125.0';
-const BUILD_TIME = '30 Nov 2026 9:30 AM AEDT';
+const APP_VERSION = '2.126.0';
+const BUILD_TIME = '30 Nov 2026 9:35 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -22075,7 +22075,11 @@ function renderAccounts() {
       // When there's a surplus to add or a shortfall to absorb, the per-goal pending
       // amounts aren't final yet — so paying now would pay the wrong figure. Lock Pay
       // until the surplus/shortfall (Step 3-A) is distributed; if it's balanced, pay freely.
-      const _needsDistribute = (_cs.surplus > 0.01 && _cs.eligiblePending.length > 0) || _cs.surplus < -0.01;
+      // Distribution only ever adjusts ELIGIBLE (non-mortgage) pending goals, so a
+      // surplus/shortfall only needs distributing when there are eligible items to
+      // adjust. If the only pending items are fixed (mortgage), there is nothing to
+      // distribute — never lock behind a step that can't run.
+      const _needsDistribute = Math.abs(_cs.surplus) > 0.01 && _cs.eligiblePending.length > 0;
       const _savingsLocked = _ccOwed > 0.01;
       const _leftAfterCard = Math.round((balance - _ccOwed) * 100) / 100;
       const _paidTotal = Math.round((pendingPaid||[]).reduce((s,p) => s + (p.amount||0), 0) * 100) / 100;
@@ -22124,8 +22128,8 @@ function renderAccounts() {
                     (p.originalAmount && p.amount !== p.originalAmount ? '<div style="font-size:9px;color:var(--muted)">orig. ' + fmtB(p.originalAmount) + '</div>' : '') +
                   '</div>' +
                   '<button data-pid="' + p.id + '" onclick="editPendingAmount(this.dataset.pid)" style="font-size:11px;color:var(--muted);background:var(--surface2);border:none;border-radius:6px;padding:4px 8px;font-family:var(--font);cursor:pointer">✏️</button>' +
-                  (_needsDistribute
-                    ? '<button disabled title="Distribute the surplus/shortfall above first" style="font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:not-allowed;opacity:0.6">Pay</button>'
+                  ((_needsDistribute && _cs.eligiblePending.includes(p))
+                    ? '<button disabled title="Distribute the surplus/shortfall above first — this amount isn\'t final yet" style="font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:not-allowed;opacity:0.6">Pay</button>'
                     : '<button data-pid="' + p.id + '" onclick="payPendingItem(this.dataset.pid)" style="font-size:11px;font-weight:600;color:#fff;background:var(--accent);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:pointer">Pay</button>') +
                   '<button data-pid="' + p.id + '" onclick="cancelPendingItem(this.dataset.pid)" style="font-size:11px;color:var(--red);background:none;border:none;cursor:pointer;padding:4px 6px;font-family:var(--font)">✕</button>' +
                 '</div>' +
@@ -22266,7 +22270,7 @@ function renderAccounts() {
           '</div>';
       }
 
-      if (_shortfall < -0.01) {
+      if (_shortfall < -0.01 && _eligiblePending.length > 0) {
         const _absShortfall = Math.abs(_shortfall);
         const _reductions = _eligiblePending.map(p => {
           const share = _eligibleTotal > 0 ? p.amount / _eligibleTotal : 0;
