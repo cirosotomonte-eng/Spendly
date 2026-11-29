@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.123.0';
-const BUILD_TIME = '30 Nov 2026 9:00 AM AEDT';
+const APP_VERSION = '2.124.0';
+const BUILD_TIME = '30 Nov 2026 9:13 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -19600,7 +19600,7 @@ function advancePayFlow() {
 // regardless of what was selected for this pay run).
 function _anyCreditCardStillOwing() {
   return (state.accounts||[]).filter(a => a.type === 'credit')
-    .some(a => getCCGoalContributions(a.id, _salaryCycleOffset).grossTotal > 0.01);
+    .some(a => _ccStatementPayable(a.id, _salaryCycleOffset) && getCCGoalContributions(a.id, _salaryCycleOffset).grossTotal > 0.01);
 }
 
 function skipReconcileStepInPayFlow() {
@@ -19678,7 +19678,7 @@ function renderPayCreditCardsFlow() {
     // Some cards are still unpaid. Offer to pay them before distributing surplus, so
     // the surplus never includes money owed to an unpaid card.
     const owing = (state.accounts||[]).filter(a => a.type === 'credit')
-      .filter(a => getCCGoalContributions(a.id, _salaryCycleOffset).grossTotal > 0.01);
+      .filter(a => _ccStatementPayable(a.id, _salaryCycleOffset) && getCCGoalContributions(a.id, _salaryCycleOffset).grossTotal > 0.01);
     let rows = '';
     owing.forEach(a => {
       const owed = getCCGoalContributions(a.id, _salaryCycleOffset).grossTotal;
@@ -20939,7 +20939,9 @@ function computeCycleSurplus(pendingItems, salBal, sceStr, cycleOffset) {
 // what's left after the card, so they must wait until the card is paid or settled.
 function getSalaryCCOwed() {
   const ccAccts = (state.accounts||[]).filter(a => a.type === 'credit');
-  return Math.round(ccAccts.reduce((s,a) => s + (getCCGoalContributions(a.id).grossTotal||0), 0) * 100) / 100;
+  // Only statements that have actually closed are payable now; an open statement
+  // still accruing (its bill not yet issued) must not lock savings.
+  return Math.round(ccAccts.reduce((s,a) => s + (_ccStatementPayable(a.id, _salaryCycleOffset) ? (getCCGoalContributions(a.id).grossTotal||0) : 0), 0) * 100) / 100;
 }
 
 // Attribute a credit card's statement to the budget cycle in which it CLOSES:
@@ -20958,6 +20960,18 @@ function getCardPayWindow(ccAcctId, cycleOffset) {
     return { winStart: stmt.cycleStart, winEnd: stmt.cycleEnd };
   }
   return { winStart: cycleStart, winEnd: cycleEnd };
+}
+
+// Is this card's statement for the given cycle actually payable — i.e. has it
+// CLOSED? A card billing on its own day may have a statement for the current
+// budget cycle that hasn't closed yet (e.g. an Amex closing on the 7th, viewed
+// mid-cycle): there is no bill to pay, so it must not gate paying down other
+// cards or funding savings. Its charges are already counted as cycle spending.
+// Cards with no statementDay are budget-aligned and treated as before (payable).
+function _ccStatementPayable(acctId, offset) {
+  const a = accountById(acctId);
+  if (!(a && a.type === 'credit' && a.statementDay)) return true;
+  return dateToStr(getCardPayWindow(acctId, offset).winEnd) <= todayStr();
 }
 
 // Does a card's closing-balance snapshot belong to the budget cycle ending on

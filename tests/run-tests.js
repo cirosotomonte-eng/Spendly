@@ -1903,6 +1903,30 @@ await check('a goal overage NOT explained by refunds still blocks payment (genui
   assertEqual(b.goalTotalExceedsClosingBalance, true, 'an overage larger than the refunds must still block — likely a stale goal-linked charge');
 });
 
+await check('a credit card whose statement has NOT closed yet does not gate savings/distribution (open statement is not a payable bill)', () => {
+  // The Amex case: viewed mid-cycle, Amex closes on the 7th so its current-cycle
+  // statement is still open — a $4,509 running balance with no bill issued. It must
+  // not lock savings or block distributing surplus; only a CLOSED statement does.
+  ctx.state = buildMockState();          // cycleDay 18 → current cycle ends on the 17th (next month)
+  ctx._salaryCycleOffset = 0;
+  ctx.state.accounts.push({ id: 'ccOpen',   name: 'Amex', type: 'credit', statementDay: 7 });   // closes 7th → current statement still open mid-cycle
+  ctx.state.accounts.push({ id: 'ccClosed', name: 'ANZ',  type: 'credit', statementDay: 25 });  // closes 25th → already closed
+  assertEqual(ctx._ccStatementPayable('ccOpen', 0), false, 'a statement that has not closed yet is not payable');
+  assertEqual(ctx._ccStatementPayable('ccClosed', 0), true, 'a statement that has closed is payable');
+  // Give each a real owed balance in its own window
+  const wOpen = ctx.getCardPayWindow('ccOpen', 0);
+  const wClosed = ctx.getCardPayWindow('ccClosed', 0);
+  ctx.state.expenses.push({ id: 'eOpen',   date: ctx.dateToStr(wOpen.winStart),   amount: 4509, categoryId: 'cat1', paymentAccountId: 'ccOpen' });
+  assertTrue(ctx.getCCGoalContributions('ccOpen', 0).grossTotal > 0.01, 'the open card genuinely has a running balance');
+  // Only the open card owes → nothing payable is unpaid → must NOT block distribution
+  assertEqual(ctx._anyCreditCardStillOwing(), false, 'an open (unclosed) statement must not block distributing surplus');
+  assertEqual(ctx.getSalaryCCOwed(), 0, 'an open statement must not lock savings');
+  // Now give the CLOSED card a balance → it must gate
+  ctx.state.expenses.push({ id: 'eClosed', date: ctx.dateToStr(wClosed.winStart), amount: 200, categoryId: 'cat1', paymentAccountId: 'ccClosed' });
+  assertEqual(ctx._anyCreditCardStillOwing(), true, 'a closed, unpaid statement must still gate distribution');
+  assertTrue(ctx.getSalaryCCOwed() >= 199.99, 'a closed, unpaid statement still counts toward salary-owed (open one excluded)');
+});
+
 await check('openEditClosingBalance() and saveClosingBalance() correctly persist a manual entry', () => {
   ctx.state = buildMockState();
   ctx.state.currentTab = 'accounts';
