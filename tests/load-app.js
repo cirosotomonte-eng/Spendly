@@ -32,6 +32,8 @@ function loadApp(htmlPath) {
   scriptSrc += '\n;function __setAnSection(v) { analyticsSection = v; }\n;function __getAnSection() { return analyticsSection; }\n';
   scriptSrc += '\n;function __getColorFamilies() { return COLOR_FAMILIES; }\n';
   scriptSrc += '\n;function __setViewingAccount(v) { _viewingAccountId = v; }\n;function __getViewingAccount() { return _viewingAccountId; }\n';
+  scriptSrc += '\n;function __setGiftOffers(v) { _giftOffers = v; }\n;function __getGiftOffers() { return _giftOffers; }\n';
+  scriptSrc += '\n;function __setGiftCollapsed(v) { _giftOffersCollapsed = v; }\n;function __getGiftCollapsed() { return _giftOffersCollapsed; }\n';
 
   const fakeDocument = makeFakeDocument();
   fakeDocument.readyState = 'loading'; // prevents auto-boot (init) from firing
@@ -108,6 +110,16 @@ function loadApp(htmlPath) {
   Object.defineProperty(context, '_viewingAccountId', {
     get() { return context.__getViewingAccount(); },
     set(v) { context.__setViewingAccount(v); },
+    configurable: true,
+  });
+  Object.defineProperty(context, '_giftOffers', {
+    get() { return context.__getGiftOffers(); },
+    set(v) { context.__setGiftOffers(v); },
+    configurable: true,
+  });
+  Object.defineProperty(context, '_giftOffersCollapsed', {
+    get() { return context.__getGiftCollapsed(); },
+    set(v) { context.__setGiftCollapsed(v); },
     configurable: true,
   });
 

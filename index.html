@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.121.0';
-const BUILD_TIME = '29 Nov 2026 10:53 AM AEDT';
+const APP_VERSION = '2.122.0';
+const BUILD_TIME = '30 Nov 2026 8:47 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -18404,6 +18404,12 @@ function runStatementReconciliation(ccAccountId, statementTxns, cycleOffset, sum
   result.skippedAlreadyResolved = skippedCount;
   result.deferredOut = deferredOut;
   result.notYetBilled = notYetBilled;
+  // Statement close, so the review can flag a logged-but-unbilled charge dated in
+  // the last few days before the close as a likely posting-lag item: dated on/just
+  // before the close but posted by the bank after it, so it belongs to the NEXT
+  // statement. Spendly files it to THIS statement by transaction date, which is why
+  // it isn't auto-recognised as not-yet-billed — surfacing it here nudges a defer.
+  result.statementClose = _cycleEndStr;
   // A charge that MATCHED a line on this statement but is dated after the statement
   // closed was posted by the bank before the close (posting date vs transaction
   // date). Spendly infers the billing cycle from the transaction date alone, so it
@@ -18826,10 +18832,13 @@ function renderReconciliationReview() {
       const key = 'defer-' + i;
       const isResolved = resolved[key];
       const cat = catById(item.categoryId);
+      const _isLag = result.statementClose && item.date <= result.statementClose &&
+        Math.round((new Date(result.statementClose+'T00:00:00') - new Date(item.date+'T00:00:00')) / 86400000) <= 3;
       html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid var(--surface2)">' +
         '<div style="min-width:0">' +
           '<div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (item.name || (cat?cat.name:'Expense')) + '</div>' +
           '<div style="font-size:11px;color:var(--muted)">' + fmtDateAU(item.date) + ' · ' + fmt(item.amount) + '</div>' +
+          (_isLag && !isResolved ? '<div style="font-size:10px;color:var(--orange);margin-top:2px;line-height:1.4">⏳ Dated just before the statement closed — likely posted after, so it belongs on the next statement. Defer?</div>' : '') +
         '</div>' +
         (isResolved ? resolvedBadge(isResolved === 'deleted' ? 'Removed' : isResolved === 'kept' ? 'Kept' : 'Deferred') :
           '<div style="display:flex;gap:6px">' + actionButton('✓ Keep', 'reconcileKeepUnbilled(' + i + ')', 'var(--accent)') + actionButton('📅 Defer', 'reconcileDeferExpense(' + i + ')', 'var(--orange)') + actionButton('🗑️ Delete', 'reconcileDeleteUnbilledExpense(' + i + ')', 'var(--red)') + '</div>') +
@@ -19126,9 +19135,20 @@ function saveClosingBalance(ccAccountId) {
   const minPaymentVal = parseFloat(document.getElementById('closingBalanceMinPayment').value);
   if (isNaN(balanceVal) || balanceVal < 0) { showToast('Enter a valid closing balance', 2500); return; }
 
-  const { cycleEnd } = getCycleRange(-1);
+  // Bind to the card's own most-recently-CLOSED statement when it bills on its
+  // own day (a real statement only exists for a period that has ended), so the
+  // figure matches the same card-statement window the pay flow uses. Cards with
+  // no statementDay keep binding to the most recently closed budget cycle.
+  let _cbEnd;
+  if (acct.type === 'credit' && acct.statementDay) {
+    const _cur = getCardStatementRangeForDate(todayStr(), acct.statementDay);
+    const _prevCloseD = new Date(_cur.cycleStart); _prevCloseD.setDate(_prevCloseD.getDate() - 1);
+    _cbEnd = dateToStr(getCardStatementRangeForDate(dateToStr(_prevCloseD), acct.statementDay).cycleEnd);
+  } else {
+    _cbEnd = dateToStr(getCycleRange(-1).cycleEnd);
+  }
   acct.closingBalance = Math.round(balanceVal * 100) / 100;
-  acct.closingBalanceCycleEnd = dateToStr(cycleEnd);
+  acct.closingBalanceCycleEnd = _cbEnd;
   acct.dueDate = dueDateVal || null;
   acct.minimumPayment = isNaN(minPaymentVal) ? null : Math.round(minPaymentVal * 100) / 100;
 
@@ -20922,9 +20942,44 @@ function getSalaryCCOwed() {
   return Math.round(ccAccts.reduce((s,a) => s + (getCCGoalContributions(a.id).grossTotal||0), 0) * 100) / 100;
 }
 
+// Attribute a credit card's statement to the budget cycle in which it CLOSES:
+// the statement that contains the budget cycle's START date. A card billing on
+// the 17th, viewed in a budget cycle that ends on the 7th, is thereby paid and
+// tracked against its REAL statement (close on the 17th) rather than the budget
+// cycle end — so the closing balance entered at reconciliation (tagged to the
+// 17th) matches, the owed window doesn't straddle two budget cycles, and two
+// cards with different statement days each settle as their own unit. Cards with
+// no statementDay fall back to the budget cycle unchanged.
+function getCardPayWindow(ccAcctId, cycleOffset) {
+  const { cycleStart, cycleEnd } = getCycleRange(cycleOffset);
+  const acct = accountById(ccAcctId);
+  if (acct && acct.type === 'credit' && acct.statementDay) {
+    const stmt = getCardStatementRangeForDate(dateToStr(cycleStart), acct.statementDay);
+    return { winStart: stmt.cycleStart, winEnd: stmt.cycleEnd };
+  }
+  return { winStart: cycleStart, winEnd: cycleEnd };
+}
+
+// Does a card's closing-balance snapshot belong to the budget cycle ending on
+// viewCycleEndStr? Accepts both a direct budget-cycle tag (cards with no
+// statementDay) and a card-statement tag (the statement that closes within that
+// budget cycle), so clearing a paid card's balance works regardless of which
+// anchor the balance was saved against.
+function ccClosingBalanceTagInView(acct, viewCycleEndStr) {
+  if (!acct || acct.type !== 'credit' || acct.closingBalance === undefined) return false;
+  if (!viewCycleEndStr) return true;
+  if (acct.closingBalanceCycleEnd === viewCycleEndStr) return true;
+  if (acct.statementDay) {
+    const bc = getCycleRangeForDate(viewCycleEndStr);
+    const stmt = getCardStatementRangeForDate(dateToStr(bc.cycleStart), acct.statementDay);
+    if (dateToStr(stmt.cycleEnd) === acct.closingBalanceCycleEnd) return true;
+  }
+  return false;
+}
+
 function getCCGoalContributions(ccAcctId, cycleOffset) {
   if (cycleOffset === undefined) cycleOffset = _salaryCycleOffset;
-  const { cycleStart: _pcs, cycleEnd: _pce } = getCycleRange(cycleOffset);
+  const { winStart: _pcs, winEnd: _pce } = getCardPayWindow(ccAcctId, cycleOffset);
   const _pcsStr = dateToStr(_pcs);
   const _pceStr = dateToStr(_pce);
   const _sIds = new Set((state.ccPayments||[]).filter(p => !p.deleted).flatMap(p => p.expenseIds||[]));
@@ -21306,7 +21361,7 @@ function markCCCycleSettled(idsStr, ccIdsStr, cycleEndStr) {
   _settledCcIds.forEach(accId => {
     const acct = accountById(accId);
     if (acct && acct.type === 'credit' && acct.closingBalance !== undefined &&
-        (!cycleEndStr || acct.closingBalanceCycleEnd === cycleEndStr)) _armedToClear = true;
+        ccClosingBalanceTagInView(acct, cycleEndStr)) _armedToClear = true;
   });
 
   if (ids.length === 0 && !_armedToClear) { showToast('Nothing to settle', 2000); return; }
@@ -21328,7 +21383,7 @@ function markCCCycleSettled(idsStr, ccIdsStr, cycleEndStr) {
   // balance disappears (matches what the Pay flow does).
   _settledCcIds.forEach(accId => {
     const acct = accountById(accId);
-    if (acct && acct.type === 'credit' && (!cycleEndStr || acct.closingBalanceCycleEnd === cycleEndStr)) {
+    if (acct && acct.type === 'credit' && ccClosingBalanceTagInView(acct, cycleEndStr)) {
       acct.closingBalance = undefined; acct.closingBalanceCycleEnd = undefined;
     }
   });

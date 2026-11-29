@@ -1802,6 +1802,69 @@ await check('getCCGoalContributions() attributes the entire gap to salary, NEVER
   assertEqual(result.grossTotal, 300, 'salary ($100) + goals ($200) must sum to the authoritative closing balance ($300)');
 });
 
+await check('getCCGoalContributions() honours a closing balance tagged to the CARD statement close when the card bills on its own day (not the budget cycle end)', () => {
+  // Regression: a card closing on the 7th, viewed inside a budget cycle that
+  // ends on the 17th, had its entered closing balance IGNORED because the match
+  // compared against the budget cycle end, which the card's statement tag never
+  // equals. The real ANZ case: $602.42 entered for a 17 Nov statement, dropped
+  // by the pay flow (budget end 7 Dec), inflating/mis-tracking the card.
+  ctx.state = buildMockState();           // cycleDay 18 → budget cycle ends on the 17th
+  ctx.state.accounts.push({ id: 'ccStmt', name: 'ANZ', type: 'credit', statementDay: 7 });
+  const win = ctx.getCardPayWindow('ccStmt', 0);
+  const winEndStr = ctx.dateToStr(win.winEnd);
+  const budgetEndStr = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
+  assertTrue(winEndStr !== budgetEndStr, 'precondition: the card statement close must differ from the budget cycle end, else the test proves nothing');
+  const acct = ctx.state.accounts[ctx.state.accounts.length-1];
+  acct.closingBalance = 602.42;
+  acct.closingBalanceCycleEnd = winEndStr;  // tagged to the card's statement close
+  ctx.state.expenses.push({ id: 'eStmt1', date: ctx.dateToStr(win.winStart), amount: 580, categoryId: 'cat1', paymentAccountId: 'ccStmt' });
+  const result = ctx.getCCGoalContributions('ccStmt', 0);
+  assertEqual(result.usingClosingBalance, true, 'the statement-tagged closing balance must be recognised as current for this card');
+  assertEqual(result.grossTotal, 602.42, 'owed must be the bank closing balance, not the itemized estimate');
+});
+
+await check('paying one credit card does NOT mark a second card (different statement day) as all paid — each settles on its own statement', () => {
+  // Regression: after paying Amex (closes 7th) the ANZ card (closes 17th) wrongly
+  // showed "all paid". Each card must compute owed over ITS OWN statement window.
+  ctx.state = buildMockState();
+  ctx.state.accounts.push({ id: 'ccA', name: 'Amex', type: 'credit', statementDay: 7 });
+  ctx.state.accounts.push({ id: 'ccB', name: 'ANZ',  type: 'credit', statementDay: 25 });
+  const winA = ctx.getCardPayWindow('ccA', 0);
+  const winB = ctx.getCardPayWindow('ccB', 0);
+  ctx.state.expenses.push({ id: 'eA1', date: ctx.dateToStr(winA.winStart), amount: 300, categoryId: 'cat1', paymentAccountId: 'ccA' });
+  ctx.state.expenses.push({ id: 'eB1', date: ctx.dateToStr(winB.winStart), amount: 450, categoryId: 'cat1', paymentAccountId: 'ccB' });
+  // Both owe before any payment
+  assertTrue(ctx.getCCGoalContributions('ccA', 0).grossTotal > 0.01, 'card A must owe before payment');
+  assertTrue(ctx.getCCGoalContributions('ccB', 0).grossTotal > 0.01, 'card B must owe before payment');
+  // Pay ONLY card A (settle its charge)
+  ctx.state.ccPayments = ctx.state.ccPayments || [];
+  ctx.state.ccPayments.push({ id: 'payA', date: ctx.todayStr(), amount: 300, expenseIds: ['eA1'] });
+  assertTrue(ctx.getCCGoalContributions('ccA', 0).grossTotal < 0.01, 'card A must now read as paid');
+  assertTrue(ctx.getCCGoalContributions('ccB', 0).grossTotal > 0.01, 'card B must STILL owe — paying A must never clear B');
+});
+
+await check('reconciliation surfaces a posting-lag charge (dated just before close, absent from the statement) as logged-not-yet-billed with the statement close exposed', () => {
+  // The $60 case: a charge dated 1 day before the card's statement close that the
+  // bank posted AFTER the close. Spendly files it to THIS statement by date, so it
+  // is not auto-flagged as not-yet-billed; reconciliation must still list it under
+  // "Logged, not yet billed" (missingFromStatement) and expose the statement close
+  // so the UI can mark it a likely posting-lag defer candidate.
+  ctx.state = buildMockState();
+  ctx.state.accounts.push({ id: 'ccLag', name: 'ANZ', type: 'credit', statementDay: 15 });
+  ctx.state.expenses.push({ id: 'eMatch', date: '2026-11-10', amount: 100, categoryId: 'cat1', paymentAccountId: 'ccLag', name: 'On statement' });
+  ctx.state.expenses.push({ id: 'eLag',   date: '2026-11-14', amount: 60,  categoryId: 'cat1', paymentAccountId: 'ccLag', name: 'Posted late' });
+  let captured = null;
+  const origShow = ctx.showStatementReconciliationResults;
+  ctx.showStatementReconciliationResults = (id, result) => { captured = result; };
+  ctx.runStatementReconciliation('ccLag', [{ date: '2026-11-10', merchant: 'On statement', amount: 100 }]);
+  ctx.showStatementReconciliationResults = origShow;
+  assertEqual(captured.statementClose, '2026-11-15', 'the statement close must be exposed for posting-lag detection');
+  const lagItem = captured.missingFromStatement.find(e => Math.abs(e.amount - 60) < 0.001);
+  assertTrue(!!lagItem, 'the $60 charge, logged but absent from the statement, must surface as logged-not-yet-billed (deferrable)');
+  const dayGap = Math.round((new Date(captured.statementClose+'T00:00:00') - new Date(lagItem.date+'T00:00:00')) / 86400000);
+  assertTrue(lagItem.date <= captured.statementClose && dayGap <= 3, 'a charge dated within 3 days before the close qualifies as a posting-lag defer candidate');
+});
+
 await check('openEditClosingBalance() and saveClosingBalance() correctly persist a manual entry', () => {
   ctx.state = buildMockState();
   ctx.state.currentTab = 'accounts';
