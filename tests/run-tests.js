@@ -1927,6 +1927,23 @@ await check('a credit card whose statement has NOT closed yet does not gate savi
   assertTrue(ctx.getSalaryCCOwed() >= 199.99, 'a closed, unpaid statement still counts toward salary-owed (open one excluded)');
 });
 
+await check('computeCycleSurplus() excludes an open (not-yet-closed) statement from this cycle CC owed, so it does not inflate the shortfall', () => {
+  // Amex closes on the 7th; viewed mid-cycle its statement is still open and must
+  // not be reserved as "owed this cycle", or the distributable surplus is wrongly
+  // dragged negative by a bill that hasn't been issued. A closed card still counts.
+  ctx.state = buildMockState();
+  ctx._salaryCycleOffset = 0;
+  ctx.state.accounts.push({ id: 'csOpen',   name: 'Amex', type: 'credit', statementDay: 7 });
+  ctx.state.accounts.push({ id: 'csClosed', name: 'ANZ',  type: 'credit', statementDay: 25 });
+  const wOpen = ctx.getCardPayWindow('csOpen', 0);
+  const wClosed = ctx.getCardPayWindow('csClosed', 0);
+  ctx.state.expenses.push({ id: 'csE1', date: ctx.dateToStr(wOpen.winStart),   amount: 4000, categoryId: 'cat1', paymentAccountId: 'csOpen' });
+  ctx.state.expenses.push({ id: 'csE2', date: ctx.dateToStr(wClosed.winStart), amount: 300,  categoryId: 'cat1', paymentAccountId: 'csClosed' });
+  const sceStr = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
+  const cs = ctx.computeCycleSurplus([], 5000, sceStr, 0);
+  assertTrue(Math.abs(cs.ccCycleTotal - 300) < 0.01, 'only the CLOSED statement ($300) counts as owed this cycle; the open $4000 Amex is excluded');
+});
+
 await check('openEditClosingBalance() and saveClosingBalance() correctly persist a manual entry', () => {
   ctx.state = buildMockState();
   ctx.state.currentTab = 'accounts';

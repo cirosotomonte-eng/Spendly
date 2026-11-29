@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.124.0';
-const BUILD_TIME = '30 Nov 2026 9:13 AM AEDT';
+const APP_VERSION = '2.125.0';
+const BUILD_TIME = '30 Nov 2026 9:30 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -20908,9 +20908,15 @@ function computeCycleSurplus(pendingItems, salBal, sceStr, cycleOffset) {
   // still report charges owed, show a phantom shortfall, and block the pending
   // savings behind a "distribute" step that had already been done.
   if (cycleOffset === undefined) cycleOffset = _salaryCycleOffset;
+  // Only statements that have actually CLOSED are an obligation this cycle. An
+  // open statement still accruing (e.g. an Amex closing on the 7th, viewed
+  // mid-cycle) isn't due yet and is paid from a later cycle's income, so it must
+  // not drag down this cycle's distributable surplus — otherwise the shortfall is
+  // inflated by a bill that hasn't been issued. Its charges still count as spending
+  // elsewhere; this reservation is specifically "card money owed this cycle".
   const ccCycleTotal = Math.round((state.accounts||[])
     .filter(a => a.type === 'credit')
-    .reduce((s,a) => s + (getCCGoalContributions(a.id, cycleOffset).grossTotal || 0), 0) * 100) / 100;
+    .reduce((s,a) => s + (_ccStatementPayable(a.id, cycleOffset) ? (getCCGoalContributions(a.id, cycleOffset).grossTotal || 0) : 0), 0) * 100) / 100;
   // Reserve already-logged charges that bill to a LATER statement (salary-funded
   // portion) so the surplus never offers money committed to a future card bill —
   // which would otherwise force a claw-back from goals next statement.
