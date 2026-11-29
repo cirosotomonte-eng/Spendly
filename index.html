@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.126.0';
-const BUILD_TIME = '30 Nov 2026 9:35 AM AEDT';
+const APP_VERSION = '2.127.0';
+const BUILD_TIME = '30 Nov 2026 9:58 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -21985,6 +21985,7 @@ function renderAccounts() {
     let pendingCCHtml = '';
     let reconciliationHtml = '';
     let reconcileStatementCardHtml = '';
+    let ccStatusHtml = '';
 
     if (acct.isSalaryAccount) {
       const { cycleStart: _scs, cycleEnd: _sce } = getCycleRange(_salaryCycleOffset);
@@ -22057,6 +22058,46 @@ function renderAccounts() {
       const pendingTotal = Math.round(pending.reduce((s,p) => s + p.amount, 0) * 100) / 100;
 
       const ccAccts = (state.accounts||[]).filter(a => a.type === 'credit');
+      // ── Credit-card statement status for THIS cycle (and only this cycle) ───
+      // One row per card: its closing day (from the account's statementDay) and
+      // whether the statement that falls in this cycle is paid, still owed, or not
+      // yet closed — each card judged on its OWN statement window, not the budget cycle.
+      if (ccAccts.length > 0) {
+        const _ord = d => d + (d%100>=11&&d%100<=13 ? 'th' : d%10===1 ? 'st' : d%10===2 ? 'nd' : d%10===3 ? 'rd' : 'th');
+        const _fmtDay = s => new Date(s+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+        let _rows = '';
+        ccAccts.forEach(cc => {
+          let statusBadge, sub;
+          if (!cc.statementDay) {
+            statusBadge = '<span style="font-size:10px;font-weight:700;color:var(--muted);background:var(--surface2);border-radius:100px;padding:4px 10px;white-space:nowrap">Set closing day</span>';
+            sub = 'No closing day set — add one in this card’s settings';
+          } else {
+            const win = getCardPayWindow(cc.id, _salaryCycleOffset);
+            const winEndStr = dateToStr(win.winEnd), winStartStr = dateToStr(win.winStart);
+            const closed = winEndStr <= todayStr();
+            sub = 'Closes ' + _ord(cc.statementDay) + ' · ' + _fmtDay(winStartStr) + ' – ' + _fmtDay(winEndStr);
+            if (!closed) {
+              statusBadge = '<span style="font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-dim);border-radius:100px;padding:4px 10px;white-space:nowrap">Open · closes ' + _fmtDay(winEndStr) + '</span>';
+            } else {
+              const owed = getCCGoalContributions(cc.id, _salaryCycleOffset).grossTotal;
+              statusBadge = owed > 0.01
+                ? '<span style="font-size:10px;font-weight:700;color:var(--red);background:rgba(255,92,92,0.12);border-radius:100px;padding:4px 10px;white-space:nowrap">Not paid · ' + fmt(owed) + '</span>'
+                : '<span style="font-size:10px;font-weight:700;color:#34C759;background:rgba(52,199,89,0.12);border-radius:100px;padding:4px 10px;white-space:nowrap">✓ Paid</span>';
+            }
+          }
+          _rows += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--surface2)">' +
+              '<div style="min-width:0">' +
+                '<div style="font-size:13px;font-weight:700;color:var(--text)">' + (cc.icon||'💳') + ' ' + cc.name + '</div>' +
+                '<div style="font-size:10px;color:var(--muted);margin-top:2px">' + sub + '</div>' +
+              '</div>' + statusBadge +
+            '</div>';
+        });
+        ccStatusHtml = '<div style="background:var(--surface);border-radius:var(--r);padding:14px 14px 4px;margin-bottom:14px">' +
+          '<div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px">💳 Card statements this cycle</div>' +
+          '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">Each card’s statement that closes in this cycle</div>' +
+          _rows +
+        '</div>';
+      }
       // ── ① Reconcile statement (recommended, never blocks) ──────────────────
       if (ccAccts.length > 0) {
         reconcileStatementCardHtml = '<div style="background:var(--surface);border-radius:var(--r);padding:14px;margin-bottom:14px">' +
@@ -22626,6 +22667,7 @@ function renderAccounts() {
 
     html += recIncomeHtml;
     html += cycleNavHtml;
+    html += ccStatusHtml;
     html += reconcileStatementCardHtml;
     html += pendingCCHtml;
     if (getSalaryCCOwed() <= 0.01) html += reconciliationHtml;

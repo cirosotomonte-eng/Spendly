@@ -1979,6 +1979,24 @@ await check('a mortgage (fixed) pending item is never locked behind distribute e
   assertTrue(needsDistribute && cs.eligiblePending.includes(holiday), 'the holiday goal is the one that waits for distribution');
 });
 
+await check('card-statement status: the closing day shown equals the statementDay, and a closed statement with an unsettled charge reads as owed (not paid)', () => {
+  // The per-cycle card-status section judges each card on its OWN statement window:
+  // the window end day-of-month is the closing day it displays, and owed>0 means
+  // "not paid" while owed~0 means "paid", for that cycle only.
+  ctx.state = buildMockState();
+  ctx._salaryCycleOffset = 0;
+  ctx.state.accounts.push({ id: 'ccStat', name: 'ANZ', type: 'credit', statementDay: 25 });
+  const win = ctx.getCardPayWindow('ccStat', 0);
+  assertEqual(new Date(ctx.dateToStr(win.winEnd)+'T00:00:00').getDate(), 25, 'the statement window end is the card statement (closing) day the status shows');
+  assertEqual(ctx.dateToStr(win.winEnd) <= ctx.todayStr(), true, 'this statement has closed');
+  ctx.state.expenses.push({ id: 'ccStatE', date: ctx.dateToStr(win.winStart), amount: 100, categoryId: 'cat1', paymentAccountId: 'ccStat' });
+  assertTrue(ctx.getCCGoalContributions('ccStat', 0).grossTotal > 0.01, 'a closed statement with an unsettled charge reads as owed (status: not paid)');
+  // Settle it → status flips to paid (owed ~ 0)
+  ctx.state.ccPayments = ctx.state.ccPayments || [];
+  ctx.state.ccPayments.push({ id: 'ccStatPay', date: ctx.todayStr(), amount: 100, expenseIds: ['ccStatE'] });
+  assertTrue(ctx.getCCGoalContributions('ccStat', 0).grossTotal < 0.01, 'once settled, the statement reads as paid for this cycle');
+});
+
 await check('openEditClosingBalance() and saveClosingBalance() correctly persist a manual entry', () => {
   ctx.state = buildMockState();
   ctx.state.currentTab = 'accounts';
