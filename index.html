@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.122.0';
-const BUILD_TIME = '30 Nov 2026 8:47 AM AEDT';
+const APP_VERSION = '2.123.0';
+const BUILD_TIME = '30 Nov 2026 9:00 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -21089,8 +21089,22 @@ function getCCGoalContributions(ccAcctId, cycleOffset) {
   // actually owed below the goal's contribution). This clamp targets a
   // DIFFERENT, qualitatively worse problem: the itemized total being so far
   // from the real bill that goal contributions alone exceed it outright.
-  const clampedSalaryTotal = closingBalanceCurrent ? Math.max(0, rawSalaryTotal) : rawSalaryTotal;
-  const goalTotalExceedsClosingBalance = closingBalanceCurrent && rawSalaryTotal < 0;
+  // A negative salary total here means goal contributions exceed the bill. That is
+  // EXPECTED and harmless when a refund on THIS card explains the gap: the refund
+  // nets the bill down but (by design) reduces the salary side, not a goal's, so
+  // the small difference simply flows back to salary — identical to the deliberate
+  // no-closing-balance refund-netting below. It is a real data error ONLY when goal
+  // coverage exceeds the bill by MORE than the refunds explain (a refunded or
+  // cancelled goal-linked charge still logged). Block only the genuine case, so a
+  // small refund can never trap a whole payment behind "fix goal data first".
+  const _billForExcess = closingBalanceCurrent ? ccAcctForBalance.closingBalance : itemizedGrossTotal;
+  const goalExcessOverBill = Math.round((goalTotal - _billForExcess) * 100) / 100;
+  const refundExplainsExcess = goalExcessOverBill <= Math.round(refundsTotal * 100) / 100 + 0.005;
+  const goalTotalExceedsClosingBalance = closingBalanceCurrent && rawSalaryTotal < -0.005 && !refundExplainsExcess;
+  // Clamp salary to zero only for the genuine (blocked) case. When a refund explains
+  // the negative, let it stand so the refund returns to salary and the pay proceeds.
+  const clampedSalaryTotal = goalTotalExceedsClosingBalance ? Math.max(0, rawSalaryTotal) : rawSalaryTotal;
+  const refundReturnsToSalary = closingBalanceCurrent && rawSalaryTotal < -0.005 && refundExplainsExcess;
 
   return {
     unsettled,
@@ -21104,6 +21118,8 @@ function getCCGoalContributions(ccAcctId, cycleOffset) {
     gapAmount,
     salaryTotal: clampedSalaryTotal,
     goalTotalExceedsClosingBalance,
+    refundReturnsToSalary,
+    refundReturnAmount: refundReturnsToSalary ? Math.round(Math.abs(rawSalaryTotal) * 100) / 100 : 0,
     grossTotal: closingBalanceCurrent ? ccAcctForBalance.closingBalance : itemizedGrossTotal,
     goalTotal,
   };
@@ -21147,6 +21163,12 @@ function openPayCCFromSalary(salaryAccountId, scopedCcId) {
       html += '<div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:' + (gapSmall ? 'rgba(52,199,89,0.08)' : 'rgba(255,149,0,0.1)') + '">' +
         '<div style="font-size:11px;font-weight:700;color:' + (gapSmall ? '#34C759' : 'var(--orange)') + '">' + (gapSmall ? '✓ Paying statement closing balance' : '⚠️ Closing balance differs from logged total by ' + fmt(Math.abs(breakdown.gapAmount))) + '</div>' +
         '<div style="font-size:10px;color:var(--muted);margin-top:2px">Closing balance: ' + fmt(breakdown.closingBalance) + ' · Logged in Spendly: ' + fmt(breakdown.itemizedGrossTotal) + '</div>' +
+      '</div>';
+    }
+    if (breakdown.refundReturnsToSalary) {
+      html += '<div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(52,199,89,0.08)">' +
+        '<div style="font-size:11px;font-weight:700;color:#34C759">💸 ' + fmt(breakdown.refundReturnAmount) + ' refund returns to salary</div>' +
+        '<div style="font-size:10px;color:var(--muted);margin-top:2px;line-height:1.4">A refund on this card made your goals cover slightly more than the bill, so ' + fmt(breakdown.refundReturnAmount) + ' comes back to your salary. Nothing to fix — safe to pay.</div>' +
       '</div>';
     }
     if (breakdown.goalTotalExceedsClosingBalance) {

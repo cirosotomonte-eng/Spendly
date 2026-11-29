@@ -1865,6 +1865,44 @@ await check('reconciliation surfaces a posting-lag charge (dated just before clo
   assertTrue(lagItem.date <= captured.statementClose && dayGap <= 3, 'a charge dated within 3 days before the close qualifies as a posting-lag defer candidate');
 });
 
+await check('a refund-explained goal overage does NOT block payment — the small difference returns to salary instead of "fix goal data first"', () => {
+  // Real case: closing balance $602.42, a goal covers $605.37 of charges, and a
+  // $2.95 refund on the card nets the bill down. Goal coverage exceeds the bill by
+  // exactly the refund, so it is safe: pay proceeds, $2.95 flows back to salary.
+  ctx.state = buildMockState();
+  ctx.state.accounts.push({ id: 'ccRef', name: 'ANZ', type: 'credit' });
+  ctx.state.savingsCategories.push({ id: 'gServ', name: 'Servicios', icon: '🛁' });
+  ctx.state.savingsDeposits.push({ id: 'depServ', catId: 'gServ', amount: 1000, date: '2026-01-01', type: 'deposit' });
+  const { cycleStart, cycleEnd } = ctx.getCycleRange(0);
+  const acct = ctx.state.accounts[ctx.state.accounts.length-1];
+  acct.closingBalance = 602.42;
+  acct.closingBalanceCycleEnd = ctx.dateToStr(cycleEnd);
+  ctx.state.expenses.push({ id: 'eServ', date: ctx.dateToStr(cycleStart), amount: 605.37, categoryId: 'cat1', paymentAccountId: 'ccRef', goalCoveredAmount: 605.37, linkedGoalId: 'gServ' });
+  ctx.state.accountTransactions.push({ id: 'refServ', type: 'ccRefund', toAccountId: 'ccRef', amount: 2.95, date: ctx.dateToStr(cycleStart) });
+  const b = ctx.getCCGoalContributions('ccRef', 0);
+  assertEqual(b.goalTotalExceedsClosingBalance, false, 'a refund-explained overage must NOT hard-block the payment');
+  assertEqual(b.refundReturnsToSalary, true, 'it must be surfaced as a refund returning to salary');
+  assertEqual(b.grossTotal, 602.42, 'the bill paid is still the bank closing balance');
+  assertTrue(Math.abs(b.salaryTotal - (-2.95)) < 0.01, 'the $2.95 difference returns to salary (negative salary = credit back)');
+});
+
+await check('a goal overage NOT explained by refunds still blocks payment (genuine stale/cancelled expense)', () => {
+  // Same shape but only $1.00 refunded — $1.95 of the overage is unexplained, so a
+  // goal-linked charge is probably stale and must be fixed before paying.
+  ctx.state = buildMockState();
+  ctx.state.accounts.push({ id: 'ccRef2', name: 'ANZ', type: 'credit' });
+  ctx.state.savingsCategories.push({ id: 'gServ2', name: 'Servicios', icon: '🛁' });
+  ctx.state.savingsDeposits.push({ id: 'depServ2', catId: 'gServ2', amount: 1000, date: '2026-01-01', type: 'deposit' });
+  const { cycleStart, cycleEnd } = ctx.getCycleRange(0);
+  const acct = ctx.state.accounts[ctx.state.accounts.length-1];
+  acct.closingBalance = 602.42;
+  acct.closingBalanceCycleEnd = ctx.dateToStr(cycleEnd);
+  ctx.state.expenses.push({ id: 'eServ2', date: ctx.dateToStr(cycleStart), amount: 605.37, categoryId: 'cat1', paymentAccountId: 'ccRef2', goalCoveredAmount: 605.37, linkedGoalId: 'gServ2' });
+  ctx.state.accountTransactions.push({ id: 'refServ2', type: 'ccRefund', toAccountId: 'ccRef2', amount: 1.00, date: ctx.dateToStr(cycleStart) });
+  const b = ctx.getCCGoalContributions('ccRef2', 0);
+  assertEqual(b.goalTotalExceedsClosingBalance, true, 'an overage larger than the refunds must still block — likely a stale goal-linked charge');
+});
+
 await check('openEditClosingBalance() and saveClosingBalance() correctly persist a manual entry', () => {
   ctx.state = buildMockState();
   ctx.state.currentTab = 'accounts';
