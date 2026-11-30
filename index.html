@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.133.1';
-const BUILD_TIME = '30 Nov 2026 2:56 PM AEDT';
+const APP_VERSION = '2.134.0';
+const BUILD_TIME = '30 Nov 2026 2:59 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -6557,6 +6557,10 @@ function renderDashboard() {
           const _short = Math.round((_sb.uncovered - _salBal) * 100) / 100;
           t += '<div style="margin-top:10px;padding:9px 11px;background:rgba(255,59,48,0.08);border:1px solid rgba(255,59,48,0.25);border-radius:8px;font-size:11px;color:var(--red);line-height:1.5">⚠️ <strong>' + fmt(_sb.uncovered) + '</strong> of your overspend can\'t come out of savings' + _lockNote + ', and your salary balance of ' + fmt(_salBal) + ' only covers part — you\'re genuinely short <strong>' + fmt(_short) + '</strong>.</div>';
         }
+      } else if (leftToSpend > 0.005) {
+        // Positive side: budget left over after everything (including planned savings)
+        // is surplus you could put into goals.
+        t += '<div style="margin-top:10px;padding:9px 11px;background:rgba(52,199,89,0.08);border:1px solid rgba(52,199,89,0.25);border-radius:8px;font-size:11px;color:var(--text);line-height:1.5">💰 You have <strong>' + fmt(leftToSpend) + '</strong> left over this cycle — extra you could put into savings.</div>';
       }
       t += '</div>';
       secSaveCycle = t;

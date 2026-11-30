@@ -6429,6 +6429,13 @@ await check('back-cover: money added to a goal retro-covers this cycle’s budge
   assertTrue(!ctx.backCoverGoalExpenses('gServ'), 're-running back-cover is a no-op');
 });
 
+await check('the Savings this cycle section surfaces a positive surplus (left over to save) symmetrically to the overspend line', () => {
+  const fs=require('fs'); const html=fs.readFileSync(APP_PATH,'utf8');
+  const dash = html.slice(html.indexOf('let secSaveCycle'), html.indexOf('secSaveCycle = t;'));
+  assertTrue(/else if \(leftToSpend > 0\.005\)/.test(dash), 'a positive-surplus branch exists in the savings section');
+  assertTrue(dash.includes('left over this cycle'), 'it tells the user the surplus is extra they could save');
+});
+
 await check('back-cover reduces an expense’s budget impact so Left to spend recovers', () => {
   ctx.state = buildMockState();
   ctx.state.savingsCategories.push({ id:'gH', name:'Holidays', status:'active' });
