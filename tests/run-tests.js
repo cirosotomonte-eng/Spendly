@@ -3229,7 +3229,7 @@ await check('surplus/shortfall panel renders inside Step 3 (distribute BEFORE pa
   const iRec = html.indexOf('html += reconciliationHtml;');
   assertTrue(iCC>0 && iSav>0 && iRec>0, 'all three section injections present');
   assertTrue(iCC < iRec && iRec < iSav, 'render order must be: card -> distribute surplus/shortfall -> pay savings');
-  assertTrue(html.indexOf('if (!_anyCycleStatementUnsettled()) html += reconciliationHtml;') > 0, 'surplus/shortfall must be gated per-card on every cycle statement (open or closed) being settled');
+  assertTrue(html.indexOf("_reconKind === 'surplus' ? !_anyCreditCardStillOwing() : !_anyCycleStatementUnsettled()") > 0, 'shortfall waits for every cycle statement to be settled; a surplus is only blocked by a closed, unpaid statement');
 });
 
 await check('① Reconcile-statement card renders at the top of the Salary page and launches the statement upload', () => {
@@ -6446,6 +6446,36 @@ await check('back-cover reduces an expense’s budget impact so Left to spend re
   ctx.state.savingsDeposits.push({ id:'dep', catId:'gH', targetId:'gH', amount:300, date:d, type:'deposit' });
   ctx.backCoverGoalExpenses('gH');
   assertEqual(ctx.budgetAmount(ctx.state.expenses.find(e=>e.id==='h1')), 0, 'after back-cover: it no longer hits budget, so Left to spend recovers by $167');
+});
+
+await check('breakdown: scheduled shows the plan, adjusted self-corrects live so over-trimmed goals recover to what the budget affords', () => {
+  ctx.state = buildMockState();
+  ctx.state.budget = 8380;
+  ctx.state.recurringExpenses = [];
+  const today = ctx.todayStr();
+  ctx.state.expenses = [{ id:'sp', date: today, amount: 3623, categoryId:'cat1', transactionType:'expense' }];
+  ctx.state.savingsCategories = (ctx.state.savingsCategories||[]).concat([
+    { id:'gMort', name:'Home savings', status:'active' },
+    { id:'gHol', name:'Holidays', status:'active' },
+    { id:'gSh', name:'Shares', status:'active' },
+  ]);
+  ctx.state.recurringSavings = [
+    { id:'rM', name:'Mortgage', amount:4375, savingsGoalId:'gMort', active:true, protectedFromAdjustment:true },
+    { id:'rH', name:'Holidays', amount:1217, savingsGoalId:'gHol', active:true, protectedFromAdjustment:false },
+    { id:'rS', name:'Shares', amount:1217, savingsGoalId:'gSh', active:true, protectedFromAdjustment:false },
+  ];
+  // The others were over-trimmed to $0 by a past shortfall distribution (originalAmount kept)
+  ctx.state.pendingPayments = [
+    { id:'pM', recurringId:'rM', salaryAccountId:'sal', originalAmount:4375, amount:4375, dueDate: today, status:'pending' },
+    { id:'pH', recurringId:'rH', salaryAccountId:'sal', originalAmount:1217, amount:0, dueDate: today, status:'pending' },
+    { id:'pS', recurringId:'rS', salaryAccountId:'sal', originalAmount:1217, amount:0, dueDate: today, status:'pending' },
+  ];
+  const sb = ctx.getCycleSavingsBreakdown(0);
+  assertEqual(sb.target, 6809, 'scheduled total is the FULL plan (4375+1217+1217), not the trimmed stored amounts');
+  const hol = sb.rows.find(r => r.goalName === 'Holidays');
+  assertEqual(hol.scheduled, 1217, 'Holidays scheduled = its plan, not $0');
+  assertTrue(hol.adjusted > 0.005, 'Holidays adjusted recovers above $0 (the budget can afford part of it now)');
+  assertTrue(Math.abs(sb.adjustedTotal - 4757) < 1.5, 'adjusted total = protected mortgage + what the budget affords for the rest (~$4,757)');
 });
 
 await check('header strip shows the uncovered overspend (shortfall) figure', () => {

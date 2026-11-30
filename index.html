@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.134.0';
-const BUILD_TIME = '30 Nov 2026 2:59 PM AEDT';
+const APP_VERSION = '2.135.0';
+const BUILD_TIME = '30 Nov 2026 3:34 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -6485,11 +6485,16 @@ function renderDashboard() {
     const _ovS = leftToSpend < 0 ? Math.abs(leftToSpend) : 0;
     const _sb = getCycleSavingsBreakdown(_ovS);
     if (_sb.rows.length > 0) {
+      // "Trimmed" is driven by the breakdown itself (adjusted < plan), not the budget
+      // overspend — so the heading matches the per-goal adjusted figures even when the
+      // trim comes from the savings plan outrunning what's left, not a spending overspend.
+      const _trimmed = _sb.target - _sb.adjustedTotal > 0.005;
+      const _trimAmt = Math.round((_sb.target - _sb.adjustedTotal) * 100) / 100;
       const _mName = d => { const mo = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; const p = (d||'').split('-'); return p.length===3 ? (mo[parseInt(p[1],10)-1] + ' ' + parseInt(p[2],10)) : d; };
       let t = '<div style="background:var(--surface);border-radius:var(--r);padding:14px;margin-bottom:14px">' +
         '<div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px">💚 Savings this cycle</div>' +
-        (_ovS > 0.005
-          ? '<div style="font-size:11px;color:var(--orange);margin-bottom:10px;line-height:1.5">You\'re ' + fmt(_ovS) + ' over budget — other savings are trimmed proportionally to what you can actually fund' + (_sb.protectedTotal > 0.005 ? '. 🔒 Must-save goals stay at their full amount' : '') + '.</div>'
+        (_trimmed
+          ? '<div style="font-size:11px;color:var(--orange);margin-bottom:10px;line-height:1.5">Your savings plan is ' + fmt(_trimAmt) + ' more than what\'s left for savings this cycle — the adjustable goals are trimmed to what you can fund' + (_sb.protectedTotal > 0.005 ? '. 🔒 Must-save goals stay at their full amount' : '') + '.</div>'
           : '<div style="font-size:11px;color:#34C759;margin-bottom:10px;line-height:1.5">✓ On track to fund every saving in full.</div>') +
         '<div style="display:grid;grid-template-columns:1fr auto auto;gap:6px 10px;font-size:11px;align-items:center">' +
           '<div style="color:var(--muted);font-weight:600">Goal</div>' +
@@ -6508,7 +6513,7 @@ function renderDashboard() {
       });
       t += '<div style="grid-column:1/2;border-top:1px solid var(--border);padding-top:7px;margin-top:2px;font-weight:700;color:var(--text)">Total</div>' +
            '<div style="text-align:right;border-top:1px solid var(--border);padding-top:7px;margin-top:2px;font-weight:700;color:var(--text)">' + fmt(_sb.target) + '</div>' +
-           '<div style="text-align:right;border-top:1px solid var(--border);padding-top:7px;margin-top:2px;font-weight:700;color:' + (_ovS > 0.005 ? 'var(--orange)' : '#34C759') + '">' + fmt(_sb.adjustedTotal) + '</div>';
+           '<div style="text-align:right;border-top:1px solid var(--border);padding-top:7px;margin-top:2px;font-weight:700;color:' + (_trimmed ? 'var(--orange)' : '#34C759') + '">' + fmt(_sb.adjustedTotal) + '</div>';
       t += '</div>';
       // Savings as a % of the cycle budget: what you aimed to save (target ÷ budget),
       // what you're on track to save (adjusted ÷ budget), and that on-track total split
@@ -6522,7 +6527,7 @@ function renderDashboard() {
         const _restTotal = Math.round((_sb.adjustedTotal - _protTotal) * 100) / 100;
         const _protPct = (_protTotal / budget) * 100;
         const _restPct = (_restTotal / budget) * 100;
-        const _trk = _ovS > 0.005 ? 'var(--orange)' : '#34C759';
+        const _trk = _trimmed ? 'var(--orange)' : '#34C759';
         t += '<div style="margin-top:12px;background:var(--surface2);border-radius:10px;padding:11px 12px">' +
           '<div style="display:flex;justify-content:space-between;align-items:baseline">' +
             '<span style="font-size:11px;color:var(--muted)">Of budget targeted</span>' +
@@ -14625,7 +14630,7 @@ function getCycleSavingsBreakdown(overspend) {
     if (!rule) return;
     const g = savingsCatById(rule.savingsGoalId);
     rows.push({ goalId: rule.savingsGoalId, goalName: g ? g.name : 'Goal', goalIcon: g ? (g.icon||'🎯') : '🎯',
-      date: p.dueDate, status: 'fired', scheduled: p.amount, protected: !!rule.protectedFromAdjustment });
+      date: p.dueDate, status: 'fired', scheduled: (p.originalAmount != null ? p.originalAmount : p.amount), protected: !!rule.protectedFromAdjustment });
   });
   // Upcoming: scheduled occurrences not yet fired
   getUpcomingRecurringSavings().forEach(u => {
@@ -14641,7 +14646,25 @@ function getCycleSavingsBreakdown(overspend) {
   // cover the whole overspend, those rows floor at $0 and the remainder is "uncovered":
   // it has to be paid from somewhere other than savings. Guard against an empty pool.
   const adjustablePool = Math.round(rows.filter(r => !r.protected).reduce((s,r) => s + r.scheduled, 0) * 100) / 100;
-  const absorbed = Math.min(overspend, adjustablePool);
+  // Trim the adjustable goals LIVE from the full plan vs. the budget actually left for
+  // savings — not from whatever was previously trimmed into the stored amounts. This is
+  // what makes "adjusted" self-correct: if a past shortfall distribution over-trimmed a
+  // goal to $0, it comes back to its real affordable amount as soon as budget frees up.
+  // availForSavings = budget − what's spent − upcoming expenses. The plan's shortfall
+  // (target − availForSavings) is what the adjustable pool must absorb. We take the
+  // larger of this and any caller-supplied overspend so the trim is never under-applied.
+  let _trimOverspend = overspend;
+  try {
+    const _bdg = (typeof getBudgetForDate === 'function') ? getBudgetForDate(todayStr()) : 0;
+    if (_bdg > 0) {
+      const _spent = (typeof cycleExpenses === 'function' ? cycleExpenses() : []).reduce((s,e) => s + budgetAmount(e), 0);
+      const _upExp = (typeof getUpcomingRecurring === 'function' ? getUpcomingRecurring() : []).reduce((s,e) => s + (e.amount || 0), 0);
+      const _availForSavings = Math.round((_bdg - _spent - _upExp) * 100) / 100;
+      const _planShortfall = Math.round(Math.max(0, target - _availForSavings) * 100) / 100;
+      _trimOverspend = Math.max(overspend, _planShortfall);
+    }
+  } catch (e) { /* fall back to the caller's overspend */ }
+  const absorbed = Math.min(_trimOverspend, adjustablePool);
   rows.forEach(r => {
     if (r.protected) { r.adjusted = Math.round(r.scheduled * 100) / 100; return; }
     const share = adjustablePool > 0 ? (r.scheduled / adjustablePool) * absorbed : 0;
@@ -22112,6 +22135,7 @@ function renderAccounts() {
     let cycleNavHtml = '';
     let pendingCCHtml = '';
     let reconciliationHtml = '';
+    let _reconKind = ''; // 'surplus' | 'shortfall' — gates differently (see assembly below)
     let reconcileStatementCardHtml = '';
     let ccStatusHtml = '';
 
@@ -22433,6 +22457,7 @@ function renderAccounts() {
         }
         const _addIds = JSON.stringify(_additions.map(a => ({ id: a.p.id, newAmount: a.newAmount })));
 
+        _reconKind = 'surplus';
         reconciliationHtml =
           '<div style="background:rgba(52,199,89,0.06);border:1.5px solid rgba(52,199,89,0.2);border-radius:12px;padding:14px;margin-bottom:14px">' +
             '<div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px">✅ Cycle surplus</div>' +
@@ -22477,6 +22502,7 @@ function renderAccounts() {
         }
         const _reductionIds = JSON.stringify(_reductions.map(r => ({ id: r.p.id, newAmount: r.newAmount })));
 
+        _reconKind = 'shortfall';
         reconciliationHtml =
           '<div style="background:rgba(255,92,92,0.06);border:1.5px solid rgba(255,92,92,0.2);border-radius:12px;padding:14px;margin-bottom:14px">' +
             '<div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px">⚠️ Cycle reconciliation</div>' +
@@ -22827,7 +22853,12 @@ function renderAccounts() {
     // in this cycle is settled — including one still open (an aligned card closing at
     // cycle end). You can't distribute the true leftover until the cycle's cards are
     // all closed and paid. Judged per-card, so one card's credit can't mask another's debt.
-    if (!_anyCycleStatementUnsettled()) html += reconciliationHtml;
+    // Shortfall distribution (trimming goals) needs the cycle's spending finalised, so
+    // it waits until every statement is closed AND paid. A SURPLUS, though, is free
+    // budget to save now — an unclosed statement (next cycle's bill) shouldn't block it;
+    // only a closed, unpaid statement (pay the card first) does.
+    const _reconAllowed = _reconKind === 'surplus' ? !_anyCreditCardStillOwing() : !_anyCycleStatementUnsettled();
+    if (_reconAllowed) html += reconciliationHtml;
     html += pendingSavingsHtml;
 
     // CC charges used to be hard-limited to "today's current cycle" only —
