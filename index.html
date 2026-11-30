@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.133.0';
-const BUILD_TIME = '30 Nov 2026 2:41 PM AEDT';
+const APP_VERSION = '2.133.1';
+const BUILD_TIME = '30 Nov 2026 2:56 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -10411,6 +10411,7 @@ function confirmReallocate(fromGoalId) {
   saveState();
   document.getElementById('reallocateSheet')?.remove();
   renderContent();
+  updateHeader();
   showToast('✅ Reallocated ' + '$' + amount.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2}), 2000);
 }
 function openAddSavingsCat() {
@@ -17887,7 +17888,7 @@ function saveTransfer() {
   }
 
   if (goalId) backCoverGoalExpenses(goalId); // money into a goal retro-covers this cycle's budget-funded expenses
-  saveState(); closeModal('transferModal'); renderContent();
+  saveState(); closeModal('transferModal'); renderContent(); updateHeader();
   showToast('✅ Transfer saved', 2000);
 }
 
@@ -19981,6 +19982,7 @@ function payPendingItem(pendingId) {
   backCoverGoalExpenses(resolvedGoalId); // retro-cover this cycle's budget-funded expenses from the new balance
   saveState();
   renderAccounts();
+  updateHeader();
   showToast('✅ Paid ' + fmt(p.amount) + ' to ' + name, 2000);
   // If that was the last pending saving for the cycle, celebrate (once per cycle).
   try { maybeCelebrateSavings(p.salaryAccountId); } catch(e) { console.error('celebration failed', e); }

@@ -6429,6 +6429,18 @@ await check('back-cover: money added to a goal retro-covers this cycle’s budge
   assertTrue(!ctx.backCoverGoalExpenses('gServ'), 're-running back-cover is a no-op');
 });
 
+await check('back-cover reduces an expense’s budget impact so Left to spend recovers', () => {
+  ctx.state = buildMockState();
+  ctx.state.savingsCategories.push({ id:'gH', name:'Holidays', status:'active' });
+  ctx.state.savingsDeposits = [];
+  const d = ctx.dateToStr(ctx.getCycleRange(0).cycleStart);
+  ctx.state.expenses = (ctx.state.expenses||[]).concat([{ id:'h1', date:d, amount:167, name:'Trip', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gH', goalCoveredAmount:0 }]);
+  assertEqual(ctx.budgetAmount(ctx.state.expenses.find(e=>e.id==='h1')), 167, 'before: the expense hits budget for its full $167');
+  ctx.state.savingsDeposits.push({ id:'dep', catId:'gH', targetId:'gH', amount:300, date:d, type:'deposit' });
+  ctx.backCoverGoalExpenses('gH');
+  assertEqual(ctx.budgetAmount(ctx.state.expenses.find(e=>e.id==='h1')), 0, 'after back-cover: it no longer hits budget, so Left to spend recovers by $167');
+});
+
 await check('header strip shows the uncovered overspend (shortfall) figure', () => {
   ctx.state = buildMockState();
   const today = ctx.todayStr();
