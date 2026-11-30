@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.128.0';
-const BUILD_TIME = '30 Nov 2026 12:48 PM AEDT';
+const APP_VERSION = '2.129.0';
+const BUILD_TIME = '30 Nov 2026 1:02 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -22136,7 +22136,11 @@ function renderAccounts() {
       // adjust. If the only pending items are fixed (mortgage), there is nothing to
       // distribute — never lock behind a step that can't run.
       const _needsDistribute = Math.abs(_cs.surplus) > 0.01 && _cs.eligiblePending.length > 0;
-      const _savingsLocked = _ccOwed > 0.01;
+      // Gate per-card, not on the summed owed: every card's closed statement must be
+      // paid. Summing lets a refund/credit on one card mask an unpaid statement on
+      // another — distribute/savings must stay locked while ANY required statement is
+      // unpaid. (Open statements aren't required, so they never count — see _ccStatementPayable.)
+      const _savingsLocked = _anyCreditCardStillOwing();
       const _leftAfterCard = Math.round((balance - _ccOwed) * 100) / 100;
       const _paidTotal = Math.round((pendingPaid||[]).reduce((s,p) => s + (p.amount||0), 0) * 100) / 100;
       const _savingsDone = !_savingsLocked && pending.length === 0 && pendingPaid.length > 0;
@@ -22685,9 +22689,11 @@ function renderAccounts() {
     html += ccStatusHtml;
     // Nothing to reconcile once every card's statement for this cycle is paid
     // (getSalaryCCOwed counts only closed, unpaid gate statements) — hide it then.
-    if (getSalaryCCOwed() > 0.01) html += reconcileStatementCardHtml;
+    if (_anyCreditCardStillOwing()) html += reconcileStatementCardHtml;
     html += pendingCCHtml;
-    if (getSalaryCCOwed() <= 0.01) html += reconciliationHtml;
+    // Distribute (surplus/shortfall) stays disabled until EVERY required statement
+    // in the cycle is paid — judged per-card so one card's credit can't mask another's debt.
+    if (!_anyCreditCardStillOwing()) html += reconciliationHtml;
     html += pendingSavingsHtml;
 
     // CC charges used to be hard-limited to "today's current cycle" only —

@@ -2027,6 +2027,23 @@ await check('reconcile section visibility: hidden when every card statement is p
   assertEqual(ctx.getSalaryCCOwed() > 0.01, false, 'once paid → reconcile section hidden again');
 });
 
+await check('distribute gate is per-card: one card’s credit must not mask another card’s unpaid statement', () => {
+  // Card A owes $100 (closed, unpaid); Card B is a net credit of -$150 (big refund).
+  // The SUM (getSalaryCCOwed) is -$50 — the old gate would wrongly enable distribute.
+  // Per-card, Card A is still unpaid, so distribute must stay disabled.
+  ctx.state = buildMockState();
+  ctx._salaryCycleOffset = 0;
+  ctx.state.accounts.push({ id: 'cardA', name: 'ANZ',  type: 'credit', statementDay: 25 });
+  ctx.state.accounts.push({ id: 'cardB', name: 'Amex', type: 'credit', statementDay: 25 });
+  const wA = ctx.getCardPayWindow('cardA', 0);
+  const wB = ctx.getCardPayWindow('cardB', 0);
+  ctx.state.expenses.push({ id: 'eA', date: ctx.dateToStr(wA.winStart), amount: 100, categoryId: 'cat1', paymentAccountId: 'cardA' });
+  ctx.state.expenses.push({ id: 'eB', date: ctx.dateToStr(wB.winStart), amount: 50,  categoryId: 'cat1', paymentAccountId: 'cardB' });
+  ctx.state.accountTransactions.push({ id: 'rB', type: 'ccRefund', toAccountId: 'cardB', amount: 200, date: ctx.dateToStr(wB.winStart) });
+  assertTrue(ctx.getSalaryCCOwed() <= 0.01, 'the summed owed is <= 0 (Card B credit outweighs Card A debt) — old gate would have enabled distribute');
+  assertEqual(ctx._anyCreditCardStillOwing(), true, 'per-card, Card A is still unpaid, so distribute/savings must stay locked');
+});
+
 await check('openEditClosingBalance() and saveClosingBalance() correctly persist a manual entry', () => {
   ctx.state = buildMockState();
   ctx.state.currentTab = 'accounts';
@@ -3189,7 +3206,7 @@ await check('surplus/shortfall panel renders inside Step 3 (distribute BEFORE pa
   const iRec = html.indexOf('html += reconciliationHtml;');
   assertTrue(iCC>0 && iSav>0 && iRec>0, 'all three section injections present');
   assertTrue(iCC < iRec && iRec < iSav, 'render order must be: card -> distribute surplus/shortfall -> pay savings');
-  assertTrue(html.indexOf('if (getSalaryCCOwed() <= 0.01) html += reconciliationHtml;') > 0, 'surplus/shortfall must be gated on the card being paid/settled');
+  assertTrue(html.indexOf('if (!_anyCreditCardStillOwing()) html += reconciliationHtml;') > 0, 'surplus/shortfall must be gated per-card on every required statement being paid/settled');
 });
 
 await check('① Reconcile-statement card renders at the top of the Salary page and launches the statement upload', () => {
