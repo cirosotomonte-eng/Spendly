@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.129.0';
-const BUILD_TIME = '30 Nov 2026 1:02 PM AEDT';
+const APP_VERSION = '2.130.0';
+const BUILD_TIME = '30 Nov 2026 1:11 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -19603,6 +19603,19 @@ function _anyCreditCardStillOwing() {
     .some(a => _ccStatementPayable(a.id, _salaryCycleOffset) && getCCGoalContributions(a.id, _salaryCycleOffset).grossTotal > 0.01);
 }
 
+// Stricter than the above: true if ANY statement that CLOSES within this cycle is
+// still unsettled — INCLUDING one that hasn't closed yet (an aligned card like an
+// Amex closing at the cycle end). The cycle's surplus/shortfall can't be
+// distributed until every one of its statements is closed AND paid, because the
+// true leftover isn't known until then. A misaligned card's NEXT statement (which
+// closes in a LATER cycle) is outside this window via getCCGoalContributions and
+// never counts. Used to gate distribution only — not the reconcile card (you can't
+// reconcile a statement that hasn't arrived) nor the mortgage payments (always due).
+function _anyCycleStatementUnsettled() {
+  return (state.accounts||[]).filter(a => a.type === 'credit')
+    .some(a => getCCGoalContributions(a.id, _salaryCycleOffset).grossTotal > 0.01);
+}
+
 function skipReconcileStepInPayFlow() {
   advancePayFlow();
 }
@@ -22168,7 +22181,11 @@ function renderAccounts() {
         pendingSavingsHtml += '<div style="font-size:12px;color:var(--muted);font-style:italic;text-align:center;padding:8px 0">No pending payments this cycle ✅</div>';
       } else {
         if (_needsDistribute) {
-          pendingSavingsHtml += '<div style="font-size:11.5px;color:var(--orange);line-height:1.5;display:flex;gap:6px;margin-bottom:8px;padding:8px 10px;background:rgba(240,168,96,0.1);border-radius:8px"><span>↑</span><span>' + (_cs.surplus < 0 ? 'Absorb the shortfall above first' : 'Distribute the surplus above first') + ' — then these amounts are final and ready to pay.</span></div>';
+          const _distBlocked = _anyCycleStatementUnsettled();
+          const _distMsg = _distBlocked
+            ? 'Settle every card statement for this cycle first — once they’re all closed and paid you can ' + (_cs.surplus < 0 ? 'absorb the shortfall' : 'distribute the surplus') + ' and these amounts are final.'
+            : (_cs.surplus < 0 ? 'Absorb the shortfall above first' : 'Distribute the surplus above first') + ' — then these amounts are final and ready to pay.';
+          pendingSavingsHtml += '<div style="font-size:11.5px;color:var(--orange);line-height:1.5;display:flex;gap:6px;margin-bottom:8px;padding:8px 10px;background:rgba(240,168,96,0.1);border-radius:8px"><span>↑</span><span>' + _distMsg + '</span></div>';
         }
         pending.forEach((p, i) => {
           const goal = savingsCatById(p.goalId);
@@ -22691,9 +22708,11 @@ function renderAccounts() {
     // (getSalaryCCOwed counts only closed, unpaid gate statements) — hide it then.
     if (_anyCreditCardStillOwing()) html += reconcileStatementCardHtml;
     html += pendingCCHtml;
-    // Distribute (surplus/shortfall) stays disabled until EVERY required statement
-    // in the cycle is paid — judged per-card so one card's credit can't mask another's debt.
-    if (!_anyCreditCardStillOwing()) html += reconciliationHtml;
+    // Distribute (surplus/shortfall) stays hidden until EVERY statement that closes
+    // in this cycle is settled — including one still open (an aligned card closing at
+    // cycle end). You can't distribute the true leftover until the cycle's cards are
+    // all closed and paid. Judged per-card, so one card's credit can't mask another's debt.
+    if (!_anyCycleStatementUnsettled()) html += reconciliationHtml;
     html += pendingSavingsHtml;
 
     // CC charges used to be hard-limited to "today's current cycle" only —

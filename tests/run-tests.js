@@ -2027,6 +2027,29 @@ await check('reconcile section visibility: hidden when every card statement is p
   assertEqual(ctx.getSalaryCCOwed() > 0.01, false, 'once paid → reconcile section hidden again');
 });
 
+await check('distribute is blocked while an aligned card’s cycle statement is still open (closes at cycle end), but not by a misaligned card’s next-cycle statement', () => {
+  ctx.state = buildMockState();          // cycleDay 18 → cycle ends on the 17th
+  ctx._salaryCycleOffset = 0;
+  // Aligned card: statement closes AT the cycle end (17th) → still open mid-cycle
+  ctx.state.accounts.push({ id: 'ccAlign', name: 'Amex', type: 'credit', statementDay: 17 });
+  const wA = ctx.getCardPayWindow('ccAlign', 0);
+  assertEqual(ctx.dateToStr(wA.winEnd), ctx.dateToStr(ctx.getCycleRange(0).cycleEnd), 'aligned: its statement closes at the cycle end');
+  assertTrue(ctx.dateToStr(wA.winEnd) > ctx.todayStr(), 'and it has not closed yet (open)');
+  ctx.state.expenses.push({ id: 'eAlign', date: ctx.dateToStr(wA.winStart), amount: 500, categoryId: 'cat1', paymentAccountId: 'ccAlign' });
+  assertEqual(ctx._anyCreditCardStillOwing(), false, 'the lenient gate excludes an open statement (so mortgage/reconcile aren’t blocked)');
+  assertEqual(ctx._anyCycleStatementUnsettled(), true, 'but distribute is blocked — the cycle statement is not closed and paid yet');
+  // Misaligned card: its cycle statement has closed and been paid; a NEW statement (next cycle) is open
+  ctx.state.accounts.push({ id: 'ccMisN', name: 'ANZ', type: 'credit', statementDay: 25 });
+  const wM = ctx.getCardPayWindow('ccMisN', 0);
+  const nd = new Date(ctx.dateToStr(wM.winEnd) + 'T00:00:00'); nd.setDate(nd.getDate() + 1);
+  ctx.state.expenses.push({ id: 'eMisNew', date: ctx.dateToStr(nd), amount: 300, categoryId: 'cat1', paymentAccountId: 'ccMisN' }); // charge on the NEW (next-cycle) statement
+  assertTrue(ctx.getCCGoalContributions('ccMisN', 0).grossTotal < 0.01, 'the misaligned card’s next-cycle statement is outside this cycle’s window — does not count as owed here');
+  // Settle the aligned card → distribute unblocks
+  ctx.state.ccPayments = ctx.state.ccPayments || [];
+  ctx.state.ccPayments.push({ id: 'pAlign', date: ctx.todayStr(), amount: 500, expenseIds: ['eAlign'] });
+  assertEqual(ctx._anyCycleStatementUnsettled(), false, 'once every cycle statement is settled, distribute unblocks');
+});
+
 await check('distribute gate is per-card: one card’s credit must not mask another card’s unpaid statement', () => {
   // Card A owes $100 (closed, unpaid); Card B is a net credit of -$150 (big refund).
   // The SUM (getSalaryCCOwed) is -$50 — the old gate would wrongly enable distribute.
@@ -3206,7 +3229,7 @@ await check('surplus/shortfall panel renders inside Step 3 (distribute BEFORE pa
   const iRec = html.indexOf('html += reconciliationHtml;');
   assertTrue(iCC>0 && iSav>0 && iRec>0, 'all three section injections present');
   assertTrue(iCC < iRec && iRec < iSav, 'render order must be: card -> distribute surplus/shortfall -> pay savings');
-  assertTrue(html.indexOf('if (!_anyCreditCardStillOwing()) html += reconciliationHtml;') > 0, 'surplus/shortfall must be gated per-card on every required statement being paid/settled');
+  assertTrue(html.indexOf('if (!_anyCycleStatementUnsettled()) html += reconciliationHtml;') > 0, 'surplus/shortfall must be gated per-card on every cycle statement (open or closed) being settled');
 });
 
 await check('① Reconcile-statement card renders at the top of the Salary page and launches the statement upload', () => {
