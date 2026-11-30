@@ -6097,13 +6097,33 @@ await check('dashboard assembles sections in the requested order (source)', () =
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
   // The single assembly line is the invariant for the home-tab order.
   assertTrue(
-    html.includes('html += secReminders + secPulse + secNext7 + secSaveCycle + secSavings + secOffset + secMortgage + secPending;'),
-    'order is reminders → pulse → next7 → saveCycle → savings → offset → mortgage → pending'
+    html.includes('html += secReminders + secDupes + secPulse + secNext7 + secSaveCycle + secSavings + secOffset + secMortgage + secPending;'),
+    'order is reminders → dupes → pulse → next7 → saveCycle → savings → offset → mortgage → pending'
   );
   // The savings snapshot no longer truncates to the top 4 goals.
   const dash = html.slice(html.indexOf('function renderDashboard'), html.indexOf('function renderAnalytics'));
   assertTrue(!/\}\)\.slice\(0, 4\);/.test(dash), 'goalsWithData keeps every active goal (no .slice(0, 4))');
   assertTrue(/let secPending = '';/.test(dash) && dash.includes('⏳ Pending payments'), 'a dedicated pending-payments section exists');
+});
+
+await check('duplicate withdrawal detection catches same goal+amount within a few days, not just the same date', () => {
+  ctx.state = buildMockState();
+  ctx.state.savingsDeposits = [];
+  ctx.state.acknowledgedDuplicates = [];
+  // The real $391 case: a manual bill-payment on the 27th + the recurring one on the 28th
+  ctx.state.savingsDeposits.push({ id:'dupA', catId:'gCouncil', amount:391, date:'2026-11-27', type:'bill-payment', note:'Expense withdrawal' });
+  ctx.state.savingsDeposits.push({ id:'dupB', catId:'gCouncil', amount:391, date:'2026-11-28', type:'bill-payment', note:'Council Rates' });
+  const d = ctx.findDuplicateGoalOutflows();
+  assertTrue(d.some(p => (p.dup.id==='dupB'&&p.orig.id==='dupA')||(p.dup.id==='dupA'&&p.orig.id==='dupB')),
+    'a same-goal same-amount pair one day apart is flagged (the old exact-same-date logic missed this)');
+  // Same amount a month apart = a normal recurring payment, not a duplicate
+  ctx.state.savingsDeposits.push({ id:'farA', catId:'gRent', amount:500, date:'2026-10-01', type:'bill-payment' });
+  ctx.state.savingsDeposits.push({ id:'farB', catId:'gRent', amount:500, date:'2026-11-01', type:'bill-payment' });
+  const d2 = ctx.findDuplicateGoalOutflows();
+  assertTrue(!d2.some(p => p.dup.id==='farB' || p.dup.id==='farA'), 'same amount a month apart is normal recurring, not flagged');
+  // An acknowledged pair is never re-flagged
+  ctx.state.acknowledgedDuplicates = ['dupB'];
+  assertTrue(!ctx.findDuplicateGoalOutflows().some(p => p.dup.id==='dupB'), 'a pair the user kept (acknowledged) is excluded');
 });
 
 await check('dashboard renders every active goal and the pending section in order (functional)', () => {

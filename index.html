@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.130.0';
-const BUILD_TIME = '30 Nov 2026 1:11 PM AEDT';
+const APP_VERSION = '2.131.0';
+const BUILD_TIME = '30 Nov 2026 1:28 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -6737,10 +6737,14 @@ function renderDashboard() {
     secPending += '</div>';
   }
 
+  // Possible duplicate withdrawals to review — surfaced at the top of home so an
+  // accidental double-pay (manual + recurring for the same bill) is caught early.
+  const secDupes = (typeof buildDupOutflowBanner === 'function') ? buildDupOutflowBanner() : '';
+
   // ── Assemble sections in the requested home-tab order ─────────────────
   // 1 Spending pulse · 2 Next 7 days · 3 Saving this cycle · 4 Savings (all
   // active goals) · 5 Offset account · 6 Mortgage rate · 7 Pending payments
-  html += secReminders + secPulse + secNext7 + secSaveCycle + secSavings + secOffset + secMortgage + secPending;
+  html += secReminders + secDupes + secPulse + secNext7 + secSaveCycle + secSavings + secOffset + secMortgage + secPending;
 
   html += '</div>';
   el.innerHTML = html;
@@ -20575,19 +20579,55 @@ function repairBrokenGoalLink(expId) {
   }
 }
 
+var DUP_OUTFLOW_WINDOW_DAYS = 5;
 function findDuplicateGoalOutflows() {
-  // Candidates only: same goal + date + amount. This CANNOT distinguish a real
-  // double-entry from two legitimate same-amount payments (e.g. two reallocations to
-  // different goals), so it never auto-resolves — the user reviews each pair. Pairs the
-  // user has explicitly kept (acknowledgedDuplicates) are excluded permanently.
+  // Candidates only: same goal + amount, withdrawn within a few days of each other
+  // (DUP_OUTFLOW_WINDOW_DAYS). Catches the common accidental double-pay — a manual
+  // payment plus the recurring one for the same bill a day or two apart — not just
+  // exact-same-date entries. It CANNOT distinguish a real double-entry from two
+  // legitimate same-amount payments, so it never auto-resolves — the user reviews each
+  // pair. Pairs the user has explicitly kept (acknowledgedDuplicates) are excluded.
   const ack = new Set(state.acknowledgedDuplicates || []);
-  const out = (state.savingsDeposits||[]).filter(d => (d.type === 'withdrawal' || d.type === 'bill-payment') && !ack.has(d.id));
-  const seen = {}, dupes = [];
-  out.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).forEach(d => {
-    const key = d.catId + '|' + d.date + '|' + Math.round(d.amount * 100);
-    if (seen[key]) dupes.push({ dup: d, orig: seen[key] }); else seen[key] = d;
+  const out = (state.savingsDeposits||[]).filter(d => (d.type === 'withdrawal' || d.type === 'bill-payment') && !ack.has(d.id))
+    .slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const byKey = {}, dupes = [];
+  out.forEach(d => { const key = d.catId + '|' + Math.round(d.amount * 100); (byKey[key] = byKey[key] || []).push(d); });
+  Object.keys(byKey).forEach(k => {
+    const group = byKey[k];
+    for (let i = 1; i < group.length; i++) {
+      for (let j = i - 1; j >= 0; j--) {
+        const gap = Math.abs((new Date(group[i].date + 'T00:00:00') - new Date(group[j].date + 'T00:00:00')) / 86400000);
+        if (gap <= DUP_OUTFLOW_WINDOW_DAYS) { dupes.push({ dup: group[i], orig: group[j] }); break; }
+      }
+    }
   });
   return dupes;
+}
+// Shared "possible duplicate withdrawals to review" banner — rendered on the home
+// dashboard and the offset account view. Returns '' when there is nothing to review.
+function buildDupOutflowBanner() {
+  const dupOut = findDuplicateGoalOutflows();
+  if (dupOut.length === 0) return '';
+  const fmtDay = (ds) => { try { return new Date(ds + 'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'}); } catch(e){ return ds; } };
+  const rows = dupOut.map(pair => {
+    const g = (typeof savingsCatById === 'function') ? savingsCatById(pair.dup.catId) : null;
+    const gname = g ? (g.name || 'Goal') : 'Goal';
+    const gap = Math.abs(Math.round((new Date(pair.dup.date+'T00:00:00') - new Date(pair.orig.date+'T00:00:00'))/86400000)) || 0;
+    return '<div style="background:var(--surface2);border-radius:8px;padding:10px;margin-top:8px">' +
+      '<div style="font-size:12px;font-weight:700;color:var(--text)">' + gname + ' · ' + fmtB(pair.dup.amount) + ' · twice within ' + gap + ' day' + (gap!==1?'s':'') + '</div>' +
+      '<div style="font-size:11px;color:var(--muted);margin-top:5px">① ' + fmtDay(pair.orig.date) + ' · ' + (pair.orig.note || pair.orig.name || '(no note)') + '</div>' +
+      '<div style="font-size:11px;color:var(--muted);margin-top:2px">② ' + fmtDay(pair.dup.date) + ' · ' + (pair.dup.note || pair.dup.name || '(no note)') + '</div>' +
+      '<div style="display:flex;gap:6px;margin-top:10px">' +
+        '<button data-id="' + pair.dup.id + '" onclick="removeDuplicateOutflow(this.dataset.id)" style="flex:1;background:var(--red-dim);color:var(--red);border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer">Remove ②</button>' +
+        '<button data-id="' + pair.dup.id + '" onclick="keepBothOutflows(this.dataset.id)" style="flex:1;background:var(--surface3);color:var(--text);border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer">Keep both</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  return '<div style="background:rgba(240,168,96,0.08);border:1.5px solid rgba(240,168,96,0.3);border-radius:12px;padding:14px;margin-bottom:12px">' +
+    '<div style="font-size:13px;font-weight:700;color:var(--orange);margin-bottom:4px">🔍 ' + dupOut.length + ' possible duplicate withdrawal' + (dupOut.length!==1?'s':'') + ' to review</div>' +
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:2px">Same goal and amount withdrawn twice within a few days, often a manual payment plus the recurring one for the same bill. Check the two dates/notes: if they’re two real payments, tap <b>Keep both</b>. Only <b>Remove</b> a genuine double-entry.</div>' +
+    rows +
+  '</div>';
 }
 function resolveDuplicateGoalOutflows() {
   const dupes = findDuplicateGoalOutflows();
@@ -20607,6 +20647,7 @@ function removeDuplicateOutflow(depId) {
   if (!confirm('Remove this outflow — ' + fmt(dep.amount) + (dep.note ? ' · ' + dep.note : '') + '? This restores that amount to the goal and your offset. Only do this if it is a genuine double-entry.')) return;
   state.savingsDeposits = (state.savingsDeposits||[]).filter(d => d.id !== depId);
   saveState();
+  if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof renderAccounts === 'function') renderAccounts();
   if (typeof updateHeader === 'function') updateHeader();
   showToast('✅ Removed — ' + fmt(dep.amount) + ' restored', 3500);
@@ -20617,6 +20658,7 @@ function keepBothOutflows(depId) {
   if (!state.acknowledgedDuplicates) state.acknowledgedDuplicates = [];
   if (!state.acknowledgedDuplicates.includes(depId)) state.acknowledgedDuplicates.push(depId);
   saveState();
+  if (typeof renderDashboard === 'function') renderDashboard();
   if (typeof renderAccounts === 'function') renderAccounts();
   showToast('✓ Kept — these won\u2019t be flagged again', 3000);
 }
@@ -21757,32 +21799,8 @@ function renderAccounts() {
       }
 
       // ── Possible duplicate goal outflows: REVIEW, never auto-fix ──
-      const _dupOut = findDuplicateGoalOutflows();
-      if (_dupOut.length > 0) {
-        window._offsetDupOutBanner = true;
-        const _fmtDay = (ds) => { try { return new Date(ds + 'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'}); } catch(e){ return ds; } };
-        const _rows = _dupOut.map(pair => {
-          const g = (typeof savingsCatById === 'function') ? savingsCatById(pair.dup.catId) : null;
-          const gname = g ? (g.name || 'Goal') : 'Goal';
-          return '<div style="background:var(--surface2);border-radius:8px;padding:10px;margin-top:8px">' +
-            '<div style="font-size:12px;font-weight:700;color:var(--text)">' + gname + ' · ' + fmtB(pair.dup.amount) + ' · ' + _fmtDay(pair.dup.date) + '</div>' +
-            '<div style="font-size:11px;color:var(--muted);margin-top:5px">① ' + (pair.orig.note || pair.orig.name || '(no note)') + '</div>' +
-            '<div style="font-size:11px;color:var(--muted);margin-top:2px">② ' + (pair.dup.note || pair.dup.name || '(no note)') + '</div>' +
-            '<div style="display:flex;gap:6px;margin-top:10px">' +
-              '<button data-id="' + pair.dup.id + '" onclick="removeDuplicateOutflow(this.dataset.id)" style="flex:1;background:var(--red-dim);color:var(--red);border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer">Remove ②</button>' +
-              '<button data-id="' + pair.dup.id + '" onclick="keepBothOutflows(this.dataset.id)" style="flex:1;background:var(--surface3);color:var(--text);border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer">Keep both</button>' +
-            '</div>' +
-          '</div>';
-        }).join('');
-        window._offsetDupOutHTML = '<div style="background:rgba(240,168,96,0.08);border:1.5px solid rgba(240,168,96,0.3);border-radius:12px;padding:14px;margin-bottom:14px">' +
-          '<div style="font-size:13px;font-weight:700;color:var(--orange);margin-bottom:4px">🔍 ' + _dupOut.length + ' possible duplicate' + (_dupOut.length!==1?'s':'') + ' to review</div>' +
-          '<div style="font-size:12px;color:var(--muted);margin-bottom:2px">These share a goal, date and amount. Check the two notes — if they\u2019re two real payments (e.g. reallocations to different goals), tap <b>Keep both</b>. Only <b>Remove</b> a genuine double-entry.</div>' +
-          _rows +
-        '</div>';
-      } else {
-        window._offsetDupOutBanner = false;
-        window._offsetDupOutHTML = '';
-      }
+      window._offsetDupOutHTML = buildDupOutflowBanner();
+      window._offsetDupOutBanner = !!window._offsetDupOutHTML;
 
       // ── Double-counted salary debit banner (this cycle) ──
       const _ddCur = findCurrentCycleDoubleDebits();
