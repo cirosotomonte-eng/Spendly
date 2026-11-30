@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.131.3';
-const BUILD_TIME = '30 Nov 2026 2:01 PM AEDT';
+const APP_VERSION = '2.132.0';
+const BUILD_TIME = '30 Nov 2026 2:17 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -4487,8 +4487,11 @@ function updateHeader() {
           // Shortfall line — the same figure the home "Savings this cycle" section shows
           // ("$X of your overspend can't come out of savings"): the part of the overspend
           // that can't be absorbed by trimming other goals. Surfaced on every tab.
+          const _salBalH = getSalaryBalance();
           const overLine = _sb.uncovered > 0.005
-            ? '<div style="display:flex;justify-content:space-between;color:var(--red);font-weight:700"><span>⚠️ Can\'t come from savings</span><span>' + fmt(_sb.uncovered) + '</span></div>'
+            ? (_salBalH >= _sb.uncovered - 0.005
+                ? '<div style="display:flex;justify-content:space-between;color:#34C759;font-weight:700"><span>✅ Covered by salary</span><span>' + fmt(_sb.uncovered) + '</span></div>'
+                : '<div style="display:flex;justify-content:space-between;color:var(--red);font-weight:700"><span>⚠️ Short after salary</span><span>' + fmt(Math.round((_sb.uncovered - _salBalH) * 100) / 100) + '</span></div>')
             : '';
           // Protected vs other goals split (only when there's a protected goal).
           const splitLines = (_prot > 0.005 && budget > 0)
@@ -6544,7 +6547,16 @@ function renderDashboard() {
       // Overspend that the (non-protected) savings can't absorb — floored at $0, the rest
       // of the gap has to come from somewhere other than savings.
       if (_sb.uncovered > 0.005) {
-        t += '<div style="margin-top:10px;padding:9px 11px;background:rgba(255,59,48,0.08);border:1px solid rgba(255,59,48,0.25);border-radius:8px;font-size:11px;color:var(--red);line-height:1.5">⚠️ <strong>' + fmt(_sb.uncovered) + '</strong> of your overspend can\'t come out of savings — your other goals are already at $0' + (_sb.protectedTotal > 0.005 ? ' and your 🔒 must-save goals are locked' : '') + '. You\'ll need to cover this from somewhere else.</div>';
+        const _salBal = getSalaryBalance();
+        const _lockNote = _sb.protectedTotal > 0.005 ? ' and your 🔒 must-save goals are locked' : '';
+        if (_salBal >= _sb.uncovered - 0.005) {
+          // Salary covers what savings can't — reassure rather than alarm.
+          t += '<div style="margin-top:10px;padding:9px 11px;background:rgba(52,199,89,0.08);border:1px solid rgba(52,199,89,0.25);border-radius:8px;font-size:11px;color:var(--text);line-height:1.5"><strong>' + fmt(_sb.uncovered) + '</strong> of your overspend can\'t come out of savings (other goals are at $0' + _lockNote + '), but your salary balance of <strong>' + fmt(_salBal) + '</strong> covers it. ✅</div>';
+        } else {
+          // Salary can't fully cover it — show the genuine shortfall.
+          const _short = Math.round((_sb.uncovered - _salBal) * 100) / 100;
+          t += '<div style="margin-top:10px;padding:9px 11px;background:rgba(255,59,48,0.08);border:1px solid rgba(255,59,48,0.25);border-radius:8px;font-size:11px;color:var(--red);line-height:1.5">⚠️ <strong>' + fmt(_sb.uncovered) + '</strong> of your overspend can\'t come out of savings' + _lockNote + ', and your salary balance of ' + fmt(_salBal) + ' only covers part — you\'re genuinely short <strong>' + fmt(_short) + '</strong>.</div>';
+        }
       }
       t += '</div>';
       secSaveCycle = t;
@@ -14526,6 +14538,11 @@ function getUpcomingRecurringSavings() {
 // reconciliation does: before the card is paid, even an already-fired transfer can be
 // clawed back if the money isn't there, so the shortfall is shared by the whole plan.
 // Fully goal-generic — any goal with a recurring saving (now or added later) appears.
+// Total cash sitting in the salary account(s) right now — the buffer that can
+// absorb an overspend that savings can't cover.
+function getSalaryBalance() {
+  return Math.round((state.accounts||[]).filter(a => a.isSalaryAccount).reduce((s,a) => s + getAccountBalance(a.id), 0) * 100) / 100;
+}
 function getCycleSavingsBreakdown(overspend) {
   overspend = Math.max(0, overspend || 0);
   const { cycleStart, cycleEnd } = getCycleRange(0);

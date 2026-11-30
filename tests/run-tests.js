@@ -6387,6 +6387,19 @@ await check('gift-card offers render from the offers feed, with escaping', () =>
 });
 
 // ── v2.120.0 — banner surfaces the "can't come from savings" shortfall ───────
+await check('overspend coverage is salary-aware: getSalaryBalance sums only salary accounts, and the home message branches on it', () => {
+  const fs=require('fs'); const html=fs.readFileSync(APP_PATH,'utf8');
+  assertTrue(/function getSalaryBalance\(\)/.test(html), 'getSalaryBalance helper exists');
+  assertTrue(html.includes('but your salary balance of'), 'the home overspend message reassures when salary covers it');
+  assertTrue(html.includes('genuinely short'), 'and names the real shortfall when salary falls short');
+  ctx.state = buildMockState();
+  ctx.state.accounts = [
+    { id:'s1', name:'Sal', type:'everyday', isSalaryAccount:true, openingBalance:700, openingDate:'2026-01-01' },
+    { id:'o1', name:'Other', type:'everyday', openingBalance:9999, openingDate:'2026-01-01' },
+  ];
+  assertTrue(Math.abs(ctx.getSalaryBalance() - 700) < 0.5, 'getSalaryBalance counts only the salary account, not other accounts');
+});
+
 await check('header strip shows the uncovered overspend (shortfall) figure', () => {
   ctx.state = buildMockState();
   const today = ctx.todayStr();
@@ -6400,15 +6413,24 @@ await check('header strip shows the uncovered overspend (shortfall) figure', () 
   // Matches the breakdown the home section uses.
   const bd0 = ctx.getCycleSavingsBreakdown(600);
   assertTrue(bd0.uncovered > 0.005, 'breakdown reports an uncovered shortfall');
+  // No salary account in the mock → salary balance $0, so the overspend is genuinely
+  // uncovered and the strip shows the "short after salary" line.
   ctx.updateHeader();
   const bd = ctx.document.getElementById('projSaveBreakdown').innerHTML;
-  assertTrue(bd.includes("Can't come from savings"), 'banner shows the shortfall line');
+  assertTrue(bd.includes('Short after salary'), 'banner shows the shortfall line when salary cannot cover it');
   assertTrue(bd.includes('🔒 Must save') && !bd.includes('Protected'), 'label renamed to "Must save"');
 
-  // Within budget → no shortfall line.
+  // With a salary account that covers the overspend → the line flips to "Covered by salary".
+  ctx.state.accounts = (ctx.state.accounts||[]).concat([{ id:'salA', name:'Salary', type:'everyday', isSalaryAccount:true, openingBalance:5000, openingDate:'2026-01-01' }]);
+  ctx.updateHeader();
+  const bd2 = ctx.document.getElementById('projSaveBreakdown').innerHTML;
+  assertTrue(bd2.includes('Covered by salary') && !bd2.includes('Short after salary'), 'when salary covers it, the strip reassures instead of alarming');
+
+  // Within budget → no shortfall/coverage line at all.
   ctx.state.expenses = [];
   ctx.updateHeader();
-  assertTrue(!ctx.document.getElementById('projSaveBreakdown').innerHTML.includes("Can't come from savings"),
+  const bd3 = ctx.document.getElementById('projSaveBreakdown').innerHTML;
+  assertTrue(!bd3.includes('Short after salary') && !bd3.includes('Covered by salary'),
     'no shortfall line when within budget');
 });
 
