@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.135.0';
-const BUILD_TIME = '30 Nov 2026 3:34 PM AEDT';
+const APP_VERSION = '2.136.0';
+const BUILD_TIME = '30 Nov 2026 5:45 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -17799,7 +17799,10 @@ function updateTransferGoalPicker() {
   const goalLabel = document.getElementById('transferGoalLabel');
   const goalInfo = document.getElementById('transferGoalInfo');
   if (!wrap || !goalSel) return;
-  const goals = state.savingsCategories || [];
+  // Only offer open goals — but keep the one already tagged on an edited transfer,
+  // even if it has since been closed, so the current selection still shows.
+  const _preselected = goalSel.value;
+  const goals = (state.savingsCategories || []).filter(g => g.status !== 'closed' || g.id === _preselected);
   const fromAcct = accountById(fromId);
   const toAcct = toId ? accountById(toId) : null;
   const isOutbound = !toId;

@@ -6478,6 +6478,13 @@ await check('breakdown: scheduled shows the plan, adjusted self-corrects live so
   assertTrue(Math.abs(sb.adjustedTotal - 4757) < 1.5, 'adjusted total = protected mortgage + what the budget affords for the rest (~$4,757)');
 });
 
+await check('transfer goal dropdown excludes closed goals (keeps a preselected one)', () => {
+  const fs=require('fs'); const html=fs.readFileSync(APP_PATH,'utf8');
+  const fn = html.slice(html.indexOf('function updateTransferGoalPicker'), html.indexOf('function openAddTransfer'));
+  assertTrue(/\.filter\(g => g\.status !== 'closed' \|\| g\.id === _preselected\)/.test(fn),
+    'the transfer goal picker lists only open goals, keeping any already-tagged (preselected) goal');
+});
+
 await check('header strip shows the uncovered overspend (shortfall) figure', () => {
   ctx.state = buildMockState();
   const today = ctx.todayStr();
