@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.131.2';
-const BUILD_TIME = '30 Nov 2026 1:54 PM AEDT';
+const APP_VERSION = '2.131.3';
+const BUILD_TIME = '30 Nov 2026 2:01 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -20642,17 +20642,36 @@ function resolveDuplicateGoalOutflows() {
   if (typeof updateHeader === 'function') updateHeader();
   showToast('✅ Removed ' + dupes.length + ' duplicate outflow' + (dupes.length!==1?'s':'') + ' — ' + fmt(total) + ' restored', 4000);
 }
-// Remove ONE reviewed outflow the user confirms is a genuine duplicate.
+// Remove ONE reviewed duplicate the user confirms. The flagged outflow is the
+// goal-side record of an expense, so a genuine double-entry must be removed in
+// FULL — the expense from the spend tab AND every record linked to it (goal
+// deposit/withdrawal, offset transaction, tax transaction) — not just the goal
+// outflow (which previously left the expense orphaned in the spend tab).
 function removeDuplicateOutflow(depId) {
   const dep = (state.savingsDeposits||[]).find(d => d.id === depId);
   if (!dep) { showToast('Already removed', 2000); return; }
-  if (!confirm('Remove this outflow — ' + fmt(dep.amount) + (dep.note ? ' · ' + dep.note : '') + '? This restores that amount to the goal and your offset. Only do this if it is a genuine double-entry.')) return;
+  const linkedExp = dep.linkedExpenseId ? (state.expenses||[]).find(e => e.id === dep.linkedExpenseId) : null;
+  if (!confirm('Remove this duplicate — ' + fmt(dep.amount) + (dep.note ? ' · ' + dep.note : '') + '?' + (linkedExp ? ' This deletes the expense from your spend tab and restores that amount to the goal and offset.' : ' This restores that amount to the goal and your offset.') + ' Only do this if it is a genuine double-entry.')) return;
+  // Always remove the flagged outflow deposit itself.
   state.savingsDeposits = (state.savingsDeposits||[]).filter(d => d.id !== depId);
+  // And, when it came from an expense, remove that expense and all its other links.
+  if (linkedExp) {
+    if (linkedExp.linkedDepositId) state.savingsDeposits = (state.savingsDeposits||[]).filter(d => d.id !== linkedExp.linkedDepositId);
+    if (linkedExp.linkedWithdrawalId) state.savingsDeposits = (state.savingsDeposits||[]).filter(d => d.id !== linkedExp.linkedWithdrawalId);
+    state.offsetTransactions = (state.offsetTransactions||[]).filter(t => t.linkedExpenseId !== linkedExp.id);
+    state.taxTransactions = (state.taxTransactions||[]).filter(t => t.linkedExpenseId !== linkedExp.id);
+    state.expenses = (state.expenses||[]).filter(e => e.id !== linkedExp.id);
+  }
   saveState();
-  if (typeof renderDashboard === 'function') renderDashboard();
-  if (typeof renderAccounts === 'function') renderAccounts();
-  if (typeof updateHeader === 'function') updateHeader();
-  showToast('✅ Removed — ' + fmt(dep.amount) + ' restored', 3500);
+  // Refresh every view the duplicate touched (home banner, accounts, the spend tab).
+  // A render fault must never abort the data fix, which has already been saved.
+  try {
+    if (typeof renderDashboard === 'function') renderDashboard();
+    if (typeof renderAccounts === 'function') renderAccounts();
+    if (typeof renderContent === 'function') renderContent();
+    if (typeof updateHeader === 'function') updateHeader();
+  } catch (e) { /* data already saved; ignore render error */ }
+  showToast('✅ Removed duplicate — ' + fmt(dep.amount) + ' restored', 3500);
 }
 // Mark a flagged pair as legitimate so it is never flagged again.
 function keepBothOutflows(depId) {

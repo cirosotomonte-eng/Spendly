@@ -6131,6 +6131,31 @@ await check('duplicate withdrawal detection catches same goal+amount within a fe
   assertTrue(typeof banner === 'string' && banner.indexOf('391') > -1 && banner.indexOf('possible duplicate') > -1, 'buildDupOutflowBanner renders the pair without throwing');
 });
 
+await check('removing a duplicate deletes the linked expense too — not just the goal outflow (no orphan left in the spend tab)', () => {
+  ctx.state = buildMockState();
+  ctx.state.savingsDeposits = [];
+  ctx.state.acknowledgedDuplicates = [];
+  const _origConfirm = ctx.confirm;
+  ctx.confirm = () => true;
+  try {
+    // Each $391 payment is an expense + a linked bill-payment goal outflow
+    ctx.state.expenses.push({ id:'ex1', date:'2026-11-27', amount:391, name:'', categoryId:'cat1', linkedWithdrawalId:'w1', transactionType:'expense' });
+    ctx.state.savingsDeposits.push({ id:'w1', catId:'gCouncil', amount:391, date:'2026-11-27', type:'bill-payment', note:'Expense withdrawal', linkedExpenseId:'ex1' });
+    ctx.state.expenses.push({ id:'ex2', date:'2026-11-28', amount:391, name:'Council Rates', categoryId:'cat1', recurringId:'r1', linkedWithdrawalId:'w2', transactionType:'expense' });
+    ctx.state.savingsDeposits.push({ id:'w2', catId:'gCouncil', amount:391, date:'2026-11-28', type:'bill-payment', note:'Council Rates', linkedExpenseId:'ex2' });
+    const pair = ctx.findDuplicateGoalOutflows().find(p => Math.abs(p.dup.amount-391) < 0.5);
+    assertTrue(!!pair, 'the duplicate pair is detected');
+    const removedExpId = pair.dup.linkedExpenseId, keptExpId = pair.orig.linkedExpenseId;
+    ctx.removeDuplicateOutflow(pair.dup.id);
+    assertTrue(!ctx.state.expenses.some(e => e.id === removedExpId), 'the duplicate expense is removed from the spend tab');
+    assertTrue(!ctx.state.savingsDeposits.some(d => d.id === pair.dup.id), 'the duplicate goal outflow is removed');
+    assertTrue(ctx.state.expenses.some(e => e.id === keptExpId), 'the ORIGINAL expense is kept');
+    assertTrue(ctx.state.savingsDeposits.some(d => d.id === pair.orig.id), 'the original goal outflow is kept');
+  } finally {
+    ctx.confirm = _origConfirm;
+  }
+});
+
 await check('dashboard renders every active goal and the pending section in order (functional)', () => {
   ctx.state = buildMockState();
   ctx.state.viewingCycleOffset = 0;
