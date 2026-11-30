@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.132.0';
-const BUILD_TIME = '30 Nov 2026 2:17 PM AEDT';
+const APP_VERSION = '2.133.0';
+const BUILD_TIME = '30 Nov 2026 2:41 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -8993,6 +8993,7 @@ function saveSaving() {
     if (dep) dep.linkedExpenseId = expId;
   }
 
+  backCoverGoalExpenses(goalId); // retro-cover this cycle's budget-funded expenses from the new balance
   saveState();
   closeModal('savingModal');
   updateHeader();
@@ -10406,6 +10407,7 @@ function confirmReallocate(fromGoalId) {
   state.savingsDeposits.push({ id: uid(), catId: fromGoalId, targetId: fromGoalId, amount, date, note: 'Reallocated to ' + (toGoal?.name||'goal'), type: 'withdrawal' });
   // Deposit to destination goal
   state.savingsDeposits.push({ id: uid(), catId: toGoalId, targetId: toGoalId, amount, date, note: 'Reallocated from ' + (fromGoal?.name||'goal'), type: 'deposit' });
+  backCoverGoalExpenses(toGoalId); // retro-cover this cycle's budget-funded expenses from the new balance
   saveState();
   document.getElementById('reallocateSheet')?.remove();
   renderContent();
@@ -14241,7 +14243,7 @@ function applyRecurringSavings() {
     });
   });
 
-  if (added) saveState();
+  if (added) { backCoverAllGoals(); saveState(); } // new recurring-savings money retro-covers this cycle's budget-funded expenses
 }
 
 // Upcoming recurring savings in current cycle (for display in savings tab)
@@ -14538,6 +14540,55 @@ function getUpcomingRecurringSavings() {
 // reconciliation does: before the card is paid, even an already-fired transfer can be
 // clawed back if the money isn't there, so the shortfall is shared by the whole plan.
 // Fully goal-generic — any goal with a recurring saving (now or added later) appears.
+// When a goal's balance goes up, retroactively cover this cycle's expenses that
+// were only partly (or not) covered by the goal when they were logged — so money
+// added to a goal reduces the overspend those expenses created. Rules (confirmed):
+//  • only CURRENT-cycle expenses linked to this goal,
+//  • only the portion that fell to budget (amount − goalCoveredAmount),
+//  • skip a card expense once its statement is paid (settled in a ccPayment),
+//  • newest first, fully covering each before the next, until the balance runs out.
+// Idempotent: once covered there's nothing left to cover, so re-running is a no-op.
+function backCoverGoalExpenses(goalId) {
+  if (!goalId) return false;
+  let available = totalSavedForCat(goalId);
+  if (available <= 0.005) return false;
+  const { cycleStart, cycleEnd } = getCycleRange(0);
+  const csStr = dateToStr(cycleStart), ceStr = dateToStr(cycleEnd);
+  const settled = new Set((state.ccPayments||[]).filter(p => !p.deleted).flatMap(p => p.expenseIds||[]));
+  const eligible = (state.expenses||[]).filter(e =>
+    e.linkedGoalId === goalId &&
+    e.transactionType !== 'saving' &&
+    e.date >= csStr && e.date <= ceStr &&
+    !settled.has(e.id) &&
+    (e.amount - (e.goalCoveredAmount || 0)) > 0.005
+  ).sort((a,b) => (b.date||'').localeCompare(a.date||'') || (b.id||'').localeCompare(a.id||''));
+  let changed = false;
+  for (const e of eligible) {
+    if (available <= 0.005) break;
+    const uncovered = Math.round((e.amount - (e.goalCoveredAmount || 0)) * 100) / 100;
+    const cover = Math.round(Math.min(uncovered, available) * 100) / 100;
+    if (cover <= 0.005) continue;
+    e.goalCoveredAmount = Math.round(((e.goalCoveredAmount || 0) + cover) * 100) / 100;
+    let wd = e.linkedWithdrawalId ? (state.savingsDeposits||[]).find(d => d.id === e.linkedWithdrawalId) : null;
+    if (wd) {
+      wd.amount = Math.round((wd.amount + cover) * 100) / 100;
+    } else {
+      const wid = uid();
+      (state.savingsDeposits = state.savingsDeposits || []).push({ id: wid, catId: goalId, targetId: goalId, amount: cover, date: e.date, note: (e.name || 'Expense') + ' (back-covered)', type: 'bill-payment', linkedExpenseId: e.id });
+      e.linkedWithdrawalId = wid;
+    }
+    available = Math.round((available - cover) * 100) / 100;
+    changed = true;
+  }
+  return changed;
+}
+// Run the back-cover for every goal — used after bulk deposit paths (recurring savings).
+function backCoverAllGoals() {
+  let changed = false;
+  (state.savingsCategories||[]).forEach(g => { if (backCoverGoalExpenses(g.id)) changed = true; });
+  return changed;
+}
+
 // Total cash sitting in the salary account(s) right now — the buffer that can
 // absorb an overspend that savings can't cover.
 function getSalaryBalance() {
@@ -17835,6 +17886,7 @@ function saveTransfer() {
     }
   }
 
+  if (goalId) backCoverGoalExpenses(goalId); // money into a goal retro-covers this cycle's budget-funded expenses
   saveState(); closeModal('transferModal'); renderContent();
   showToast('✅ Transfer saved', 2000);
 }
@@ -19926,6 +19978,7 @@ function payPendingItem(pendingId) {
   p.paidDate = todayStr();
   p.paidAmount = p.amount;
   p.depositId = depositId;
+  backCoverGoalExpenses(resolvedGoalId); // retro-cover this cycle's budget-funded expenses from the new balance
   saveState();
   renderAccounts();
   showToast('✅ Paid ' + fmt(p.amount) + ' to ' + name, 2000);

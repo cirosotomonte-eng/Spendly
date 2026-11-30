@@ -6400,6 +6400,35 @@ await check('overspend coverage is salary-aware: getSalaryBalance sums only sala
   assertTrue(Math.abs(ctx.getSalaryBalance() - 700) < 0.5, 'getSalaryBalance counts only the salary account, not other accounts');
 });
 
+await check('back-cover: money added to a goal retro-covers this cycle’s budget-funded expenses, newest first, skipping paid card statements', () => {
+  ctx.state = buildMockState();            // cycleDay 18 → current cycle contains late-Nov dates
+  ctx.state.savingsCategories.push({ id:'gServ', name:'Servicios', icon:'🛁', status:'active' });
+  ctx.state.savingsDeposits = [];
+  ctx.state.expenses = ctx.state.expenses || [];
+  // Original $50 saved, then Water $100 logged (goal covered $50 → $50 to budget), then Electricity $80 (goal at $0 → all budget)
+  ctx.state.savingsDeposits.push({ id:'D1', catId:'gServ', targetId:'gServ', amount:50, date:'2026-11-19', type:'deposit' });
+  ctx.state.savingsDeposits.push({ id:'wA', catId:'gServ', targetId:'gServ', amount:50, date:'2026-11-20', type:'bill-payment', linkedExpenseId:'A' });
+  ctx.state.expenses.push({ id:'A', date:'2026-11-20', amount:100, name:'Water', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:50, linkedWithdrawalId:'wA' });
+  ctx.state.expenses.push({ id:'B', date:'2026-11-25', amount:80, name:'Electricity', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:0 });
+  // A settled card expense on the same goal must be ignored (statement already paid)
+  ctx.state.expenses.push({ id:'C', date:'2026-11-26', amount:60, name:'Gas (card, paid)', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:0, paymentAccountId:'cc1' });
+  ctx.state.ccPayments = [{ id:'pay1', date:'2026-11-27', amount:60, expenseIds:['C'] }];
+  // Now transfer $120 into the goal
+  ctx.state.savingsDeposits.push({ id:'D2', catId:'gServ', targetId:'gServ', amount:120, date:'2026-11-29', type:'deposit' });
+  assertTrue(Math.abs(ctx.totalSavedForCat('gServ') - 120) < 0.01, 'precondition: $120 available in the goal');
+
+  const changed = ctx.backCoverGoalExpenses('gServ');
+  assertTrue(changed, 'back-cover ran');
+  const A = ctx.state.expenses.find(e=>e.id==='A'), B = ctx.state.expenses.find(e=>e.id==='B'), C = ctx.state.expenses.find(e=>e.id==='C');
+  assertEqual(B.goalCoveredAmount, 80, 'newest (Electricity) fully covered first');
+  assertEqual(A.goalCoveredAmount, 90, 'then Water covered with the remaining $40 (90 of 100)');
+  assertEqual(C.goalCoveredAmount, 0, 'a card expense already paid in a statement is left alone');
+  assertTrue(Math.abs(ctx.totalSavedForCat('gServ')) < 0.01, 'the goal balance is fully consumed ($120 used)');
+  assertTrue(Math.abs(ctx.getCycleSavingsBreakdown(130).overspend) >= 0, 'breakdown still computes'); // sanity
+  // Idempotent: running again changes nothing
+  assertTrue(!ctx.backCoverGoalExpenses('gServ'), 're-running back-cover is a no-op');
+});
+
 await check('header strip shows the uncovered overspend (shortfall) figure', () => {
   ctx.state = buildMockState();
   const today = ctx.todayStr();
