@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.131.0';
-const BUILD_TIME = '30 Nov 2026 1:28 PM AEDT';
+const APP_VERSION = '2.131.1';
+const BUILD_TIME = '30 Nov 2026 1:33 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -20614,7 +20614,7 @@ function buildDupOutflowBanner() {
     const gname = g ? (g.name || 'Goal') : 'Goal';
     const gap = Math.abs(Math.round((new Date(pair.dup.date+'T00:00:00') - new Date(pair.orig.date+'T00:00:00'))/86400000)) || 0;
     return '<div style="background:var(--surface2);border-radius:8px;padding:10px;margin-top:8px">' +
-      '<div style="font-size:12px;font-weight:700;color:var(--text)">' + gname + ' · ' + fmtB(pair.dup.amount) + ' · twice within ' + gap + ' day' + (gap!==1?'s':'') + '</div>' +
+      '<div style="font-size:12px;font-weight:700;color:var(--text)">' + gname + ' · ' + fmt(pair.dup.amount) + ' · twice within ' + gap + ' day' + (gap!==1?'s':'') + '</div>' +
       '<div style="font-size:11px;color:var(--muted);margin-top:5px">① ' + fmtDay(pair.orig.date) + ' · ' + (pair.orig.note || pair.orig.name || '(no note)') + '</div>' +
       '<div style="font-size:11px;color:var(--muted);margin-top:2px">② ' + fmtDay(pair.dup.date) + ' · ' + (pair.dup.note || pair.dup.name || '(no note)') + '</div>' +
       '<div style="display:flex;gap:6px;margin-top:10px">' +

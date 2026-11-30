@@ -6124,6 +6124,11 @@ await check('duplicate withdrawal detection catches same goal+amount within a fe
   // An acknowledged pair is never re-flagged
   ctx.state.acknowledgedDuplicates = ['dupB'];
   assertTrue(!ctx.findDuplicateGoalOutflows().some(p => p.dup.id==='dupB'), 'a pair the user kept (acknowledged) is excluded');
+  // The shared banner builder must execute without throwing (it runs on the home
+  // dashboard, so a ReferenceError here blanks the whole home tab).
+  ctx.state.acknowledgedDuplicates = [];
+  const banner = ctx.buildDupOutflowBanner();
+  assertTrue(typeof banner === 'string' && banner.indexOf('391') > -1 && banner.indexOf('possible duplicate') > -1, 'buildDupOutflowBanner renders the pair without throwing');
 });
 
 await check('dashboard renders every active goal and the pending section in order (functional)', () => {
