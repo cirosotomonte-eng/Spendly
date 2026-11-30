@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.127.0';
-const BUILD_TIME = '30 Nov 2026 9:58 AM AEDT';
+const APP_VERSION = '2.128.0';
+const BUILD_TIME = '30 Nov 2026 12:48 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -22065,31 +22065,46 @@ function renderAccounts() {
       if (ccAccts.length > 0) {
         const _ord = d => d + (d%100>=11&&d%100<=13 ? 'th' : d%10===1 ? 'st' : d%10===2 ? 'nd' : d%10===3 ? 'rd' : 'th');
         const _fmtDay = s => new Date(s+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'});
+        const _badge = (color, bg, text) => '<span style="font-size:10px;font-weight:700;color:' + color + ';background:' + bg + ';border-radius:100px;padding:4px 10px;white-space:nowrap">' + text + '</span>';
+        const _stmtLine = (label, badge) => '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px"><div style="font-size:10px;color:var(--muted);min-width:0">' + label + '</div>' + badge + '</div>';
+        const _bceStr = dateToStr(getCycleRange(_salaryCycleOffset).cycleEnd);
         let _rows = '';
         ccAccts.forEach(cc => {
-          let statusBadge, sub;
+          let lines = '';
           if (!cc.statementDay) {
-            statusBadge = '<span style="font-size:10px;font-weight:700;color:var(--muted);background:var(--surface2);border-radius:100px;padding:4px 10px;white-space:nowrap">Set closing day</span>';
-            sub = 'No closing day set — add one in this card’s settings';
+            lines = _stmtLine('No closing day set — add one in this card’s settings', _badge('var(--muted)','var(--surface2)','Set closing day'));
           } else {
+            // The ONE gate statement for this cycle: the statement that closes within it.
             const win = getCardPayWindow(cc.id, _salaryCycleOffset);
             const winEndStr = dateToStr(win.winEnd), winStartStr = dateToStr(win.winStart);
             const closed = winEndStr <= todayStr();
-            sub = 'Closes ' + _ord(cc.statementDay) + ' · ' + _fmtDay(winStartStr) + ' – ' + _fmtDay(winEndStr);
+            const aligned = winEndStr === _bceStr;         // statement end lines up with the cycle end
+            let badge;
             if (!closed) {
-              statusBadge = '<span style="font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-dim);border-radius:100px;padding:4px 10px;white-space:nowrap">Open · closes ' + _fmtDay(winEndStr) + '</span>';
+              badge = _badge('var(--accent)','var(--accent-dim)','Open · closes ' + _fmtDay(winEndStr));
             } else {
               const owed = getCCGoalContributions(cc.id, _salaryCycleOffset).grossTotal;
-              statusBadge = owed > 0.01
-                ? '<span style="font-size:10px;font-weight:700;color:var(--red);background:rgba(255,92,92,0.12);border-radius:100px;padding:4px 10px;white-space:nowrap">Not paid · ' + fmt(owed) + '</span>'
-                : '<span style="font-size:10px;font-weight:700;color:#34C759;background:rgba(52,199,89,0.12);border-radius:100px;padding:4px 10px;white-space:nowrap">✓ Paid</span>';
+              badge = owed > 0.01
+                ? _badge('var(--red)','rgba(255,92,92,0.12)','Not paid · ' + fmt(owed))
+                : _badge('#34C759','rgba(52,199,89,0.12)','✓ Paid');
+            }
+            lines += _stmtLine('Closes ' + _ord(cc.statementDay) + ' · ' + _fmtDay(winStartStr) + ' – ' + _fmtDay(winEndStr), badge);
+            // For a misaligned card in the CURRENT cycle whose gate statement has
+            // closed, a new statement has already started — show it too (informational
+            // only; it never gates). So you see one statement paid and the next kicked off.
+            if (_salaryCycleOffset === 0 && !aligned && closed) {
+              const _nextStartD = new Date(winEndStr + 'T00:00:00'); _nextStartD.setDate(_nextStartD.getDate() + 1);
+              const next = getCardStatementRangeForDate(dateToStr(_nextStartD), cc.statementDay);
+              const nextStartStr = dateToStr(next.cycleStart), nextEndStr = dateToStr(next.cycleEnd);
+              const _sIdsN = new Set((state.ccPayments||[]).filter(p=>!p.deleted).flatMap(p=>p.expenseIds||[]));
+              const _nextSoFar = (state.expenses||[]).filter(e => e.paymentAccountId === cc.id && !_sIdsN.has(e.id) && dateToStr(getEffectiveBillingCycleEnd(e)) === nextEndStr).reduce((s,e)=>s+e.amount,0);
+              lines += _stmtLine('↳ New statement · ' + _fmtDay(nextStartStr) + ' – ' + _fmtDay(nextEndStr),
+                _badge('var(--accent)','var(--accent-dim)', 'Open' + (_nextSoFar>0.01 ? ' · ' + fmt(_nextSoFar) + ' so far' : '') + ' · closes ' + _fmtDay(nextEndStr)));
             }
           }
-          _rows += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--surface2)">' +
-              '<div style="min-width:0">' +
-                '<div style="font-size:13px;font-weight:700;color:var(--text)">' + (cc.icon||'💳') + ' ' + cc.name + '</div>' +
-                '<div style="font-size:10px;color:var(--muted);margin-top:2px">' + sub + '</div>' +
-              '</div>' + statusBadge +
+          _rows += '<div style="padding:10px 0;border-top:1px solid var(--surface2)">' +
+              '<div style="font-size:13px;font-weight:700;color:var(--text)">' + (cc.icon||'💳') + ' ' + cc.name + '</div>' +
+              lines +
             '</div>';
         });
         ccStatusHtml = '<div style="background:var(--surface);border-radius:var(--r);padding:14px 14px 4px;margin-bottom:14px">' +
@@ -22668,7 +22683,9 @@ function renderAccounts() {
     html += recIncomeHtml;
     html += cycleNavHtml;
     html += ccStatusHtml;
-    html += reconcileStatementCardHtml;
+    // Nothing to reconcile once every card's statement for this cycle is paid
+    // (getSalaryCCOwed counts only closed, unpaid gate statements) — hide it then.
+    if (getSalaryCCOwed() > 0.01) html += reconcileStatementCardHtml;
     html += pendingCCHtml;
     if (getSalaryCCOwed() <= 0.01) html += reconciliationHtml;
     html += pendingSavingsHtml;

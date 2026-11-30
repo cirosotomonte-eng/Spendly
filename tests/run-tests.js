@@ -1997,6 +1997,36 @@ await check('card-statement status: the closing day shown equals the statementDa
   assertTrue(ctx.getCCGoalContributions('ccStat', 0).grossTotal < 0.01, 'once settled, the statement reads as paid for this cycle');
 });
 
+await check('a misaligned card in the current cycle has a closed gate statement AND a new statement that has started after it (two-line view)', () => {
+  ctx.state = buildMockState();          // cycleDay 18
+  ctx._salaryCycleOffset = 0;
+  ctx.state.accounts.push({ id: 'ccMis', name: 'ANZ', type: 'credit', statementDay: 25 });
+  const gate = ctx.getCardPayWindow('ccMis', 0);
+  const gateEnd = ctx.dateToStr(gate.winEnd);
+  const bce = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
+  assertTrue(gateEnd <= ctx.todayStr(), 'the gate statement for this cycle has closed');
+  assertTrue(gateEnd !== bce, 'the card is misaligned (statement end differs from the cycle end)');
+  // The new statement starts the day after the gate closed and closes on the statement day, still open
+  const nd = new Date(gateEnd + 'T00:00:00'); nd.setDate(nd.getDate() + 1);
+  const next = ctx.getCardStatementRangeForDate(ctx.dateToStr(nd), 25);
+  assertTrue(ctx.dateToStr(next.cycleStart) > gateEnd, 'the new statement starts after the gate statement closed');
+  assertEqual(new Date(ctx.dateToStr(next.cycleEnd)+'T00:00:00').getDate(), 25, 'the new statement also closes on the card statement day');
+  assertTrue(ctx.dateToStr(next.cycleEnd) > ctx.todayStr(), 'the new statement is still open');
+});
+
+await check('reconcile section visibility: hidden when every card statement is paid, shown when a closed statement is still owed', () => {
+  ctx.state = buildMockState();
+  ctx._salaryCycleOffset = 0;
+  ctx.state.accounts.push({ id: 'ccRecon', name: 'ANZ', type: 'credit', statementDay: 25 });
+  assertEqual(ctx.getSalaryCCOwed() > 0.01, false, 'nothing owed → reconcile section hidden');
+  const w = ctx.getCardPayWindow('ccRecon', 0);
+  ctx.state.expenses.push({ id: 'recE', date: ctx.dateToStr(w.winStart), amount: 100, categoryId: 'cat1', paymentAccountId: 'ccRecon' });
+  assertEqual(ctx.getSalaryCCOwed() > 0.01, true, 'a closed, unpaid statement → reconcile section shown');
+  ctx.state.ccPayments = ctx.state.ccPayments || [];
+  ctx.state.ccPayments.push({ id: 'recPay', date: ctx.todayStr(), amount: 100, expenseIds: ['recE'] });
+  assertEqual(ctx.getSalaryCCOwed() > 0.01, false, 'once paid → reconcile section hidden again');
+});
+
 await check('openEditClosingBalance() and saveClosingBalance() correctly persist a manual entry', () => {
   ctx.state = buildMockState();
   ctx.state.currentTab = 'accounts';
