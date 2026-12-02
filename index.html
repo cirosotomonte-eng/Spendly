@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.136.0';
-const BUILD_TIME = '30 Nov 2026 5:45 PM AEDT';
+const APP_VERSION = '2.137.0';
+const BUILD_TIME = '02 Dec 2026 2:01 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -23003,7 +23003,14 @@ function renderAccounts() {
                   ? '<div style="font-size:13px;font-weight:700;color:var(--red)">' + fmtB(_tOwed) + ' owed</div>'
                   : '<div style="font-size:13px;font-weight:700;color:#34C759">All paid up</div>';
               })()
-            : '<div style="font-size:16px;font-weight:700;color:' + (bal<0?'var(--red)':'var(--text)') + '">' + fmtB(bal) + '</div>') +
+            : '<div style="font-size:16px;font-weight:700;color:' + (bal<0?'var(--red)':'var(--text)') + '">' + fmtB(bal) + '</div>' +
+              (acct.type === 'offset' ? (() => {
+                // What the real bank offset reads right now: the true offset plus charges
+                // already taken from goals but still sitting on the card (they leave the
+                // bank only when the card is paid). Shown so you don't have to open the row.
+                const _pcT = getPendingCardGoalDebits().total;
+                return _pcT > 0.01 ? '<div style="font-size:10px;color:var(--muted);margin-top:2px" title="Your real bank offset until the card is paid (true offset + charges still on the card)">Real offset ~' + fmtB(bal + _pcT) + '</div>' : '';
+              })() : '')) +
         '</div>' +
         '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;color:var(--muted)"><path d="M6 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
       '</div>';

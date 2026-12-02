@@ -6478,6 +6478,14 @@ await check('breakdown: scheduled shows the plan, adjusted self-corrects live so
   assertTrue(Math.abs(sb.adjustedTotal - 4757) < 1.5, 'adjusted total = protected mortgage + what the budget affords for the rest (~$4,757)');
 });
 
+await check('offset account row shows the real-offset value (true offset + pending card charges) inline', () => {
+  const fs=require('fs'); const html=fs.readFileSync(APP_PATH,'utf8');
+  assertTrue(/acct\.type === 'offset' \? \(\(\) => \{[\s\S]*?getPendingCardGoalDebits\(\)\.total/.test(html),
+    'the offset row computes the pending-card total inline');
+  assertTrue(html.includes('Real offset ~') && /fmtB\(bal \+ _pcT\)/.test(html),
+    'the offset row renders "Real offset ~" with true offset + pending card charges');
+});
+
 await check('transfer goal dropdown excludes closed goals (keeps a preselected one)', () => {
   const fs=require('fs'); const html=fs.readFileSync(APP_PATH,'utf8');
   const fn = html.slice(html.indexOf('function updateTransferGoalPicker'), html.indexOf('function openAddTransfer'));
