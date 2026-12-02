@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.137.0';
-const BUILD_TIME = '02 Dec 2026 2:01 PM AEDT';
+const APP_VERSION = '2.138.0';
+const BUILD_TIME = '03 Dec 2026 9:22 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -1258,6 +1258,11 @@ async function applyUpdate() {
       <select id="expTaxCat" style="margin-bottom:0"></select>
     </div>
     <button class="btn-primary" id="expSaveBtn" onclick="saveExpense()">Save</button>
+    <!-- Refund (shown only when editing a card charge) -->
+    <div id="expRefundRow" style="display:none;margin-bottom:8px">
+      <div id="expRefundList" style="margin-bottom:8px"></div>
+      <button class="btn-ghost" id="expRefundBtn" onclick="openRefundForCurrentExpense()" style="color:#34C759;border:2px solid rgba(52,199,89,0.25)">↩ Log a refund on this charge</button>
+    </div>
     <div id="expLinkedWarning" style="display:none;background:rgba(240,168,96,0.1);border:1px solid rgba(240,168,96,0.3);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;color:var(--muted);line-height:1.6"></div>
     <button class="btn-danger" id="expDeleteBtn" onclick="deleteExpense()" style="display:none">Delete</button>
     <button class="btn-ghost" onclick="closeModal('expenseModal')">Cancel</button>
@@ -1497,14 +1502,17 @@ async function applyUpdate() {
 <div class="modal-overlay" id="ccRefundModal">
   <div class="modal-sheet">
     <div class="modal-title">💳 CC Refund / Credit</div>
+    <label>Credit card account</label>
+    <select id="ccRefundAccount" style="margin-bottom:14px" onchange="_onCCRefundCardChange()"></select>
+    <label>Refund of which charge? <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+    <select id="ccRefundExpense" style="margin-bottom:4px" onchange="_onCCRefundExpenseChange()"><option value="">Not linked to a charge</option></select>
+    <div id="ccRefundGoalHint" style="font-size:11px;color:var(--muted);margin-bottom:14px;min-height:14px"></div>
     <label>Amount refunded</label>
     <input type="number" id="ccRefundAmount" inputmode="decimal" placeholder="0.00" style="margin-bottom:14px">
     <label>Date</label>
     <input type="date" id="ccRefundDate" style="margin-bottom:14px">
     <label>Note (optional)</label>
-    <input type="text" id="ccRefundNote" placeholder="e.g. Partial refund - flight cancellation" style="margin-bottom:14px">
-    <label>Credit card account</label>
-    <select id="ccRefundAccount" style="margin-bottom:20px"></select>
+    <input type="text" id="ccRefundNote" placeholder="e.g. Partial refund - flight cancellation" style="margin-bottom:20px">
     <button class="btn-primary" onclick="saveCCRefund()">Save refund</button>
     <button class="btn-ghost" onclick="closeModal('ccRefundModal')">Cancel</button>
   </div>
@@ -9075,6 +9083,7 @@ function openAddExpense() {
   document.getElementById('expDate').value = todayStr();
   document.getElementById('expDeleteBtn').style.display = 'none';
   document.getElementById('expSaveBtn').textContent = 'Save';
+  { const _rr = document.getElementById('expRefundRow'); if (_rr) _rr.style.display = 'none'; }
   document.getElementById('txTypeRow').style.display = 'none';
   document.getElementById('txGoalInfo').style.display = 'none';
   document.getElementById('expGoalPickerWrap').style.display = 'none';
@@ -9133,7 +9142,55 @@ function openEditExpense(id) {
 
   const linkedTaxTx = (state.taxTransactions||[]).find(t => t.linkedExpenseId === id);
   setExpTaxToggle(!!linkedTaxTx, linkedTaxTx ? linkedTaxTx.catId : null);
+  _renderExpRefundSection(e);
   openModal('expenseModal');
+}
+
+// Transaction-level refund door: only for card charges. Shows any refunds already
+// recorded against this charge (with net paid) and a button to log a new one.
+function _renderExpRefundSection(e) {
+  const row = document.getElementById('expRefundRow');
+  if (!row) return;
+  const card = e ? accountById(e.paymentAccountId) : null;
+  const isCardCharge = !!e && card && card.type === 'credit' && (e.transactionType||'expense') !== 'saving';
+  if (!isCardCharge) { row.style.display = 'none'; return; }
+  row.style.display = '';
+  const refunds = refundsForExpense(e.id);
+  const listEl = document.getElementById('expRefundList');
+  if (refunds.length) {
+    const totR = refundTotalForExpense(e.id);
+    const net = Math.round((e.amount - totR) * 100) / 100;
+    listEl.innerHTML = refunds.map(r => {
+      const g = r.linkedGoalId ? savingsCatById(r.linkedGoalId) : null;
+      const dest = (r.goalRestoredAmount > 0.005 && g) ? (g.icon + ' ' + g.name) : 'salary';
+      const dt = r.date ? new Date(r.date+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'}) : '';
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;background:rgba(52,199,89,0.08);border-radius:8px;margin-bottom:4px">' +
+        '<div style="font-size:11px;color:var(--text)">↩ ' + fmt(r.amount) + ' · ' + dt + ' → ' + dest + '</div>' +
+        '<button onclick="event.stopPropagation();removeExpenseRefund(\'' + r.id + '\')" title="Remove this refund" style="background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer;padding:0 2px">✕</button>' +
+      '</div>';
+    }).join('') +
+    '<div style="font-size:11px;color:var(--muted);padding:2px 10px">Net paid: <b style="color:var(--text)">' + fmt(net) + '</b> on a ' + fmt(e.amount) + ' charge</div>';
+  } else {
+    listEl.innerHTML = '';
+  }
+}
+
+function openRefundForCurrentExpense() {
+  const id = state.editingExpenseId;
+  const e = id ? (state.expenses||[]).find(x => x.id === id) : null;
+  if (!e) { showToast('Open a charge first', 2000); return; }
+  closeModal('expenseModal');
+  openCCRefund(e.paymentAccountId, { expenseId: e.id });
+}
+
+function removeExpenseRefund(refundId) {
+  deleteLinkedRefund(refundId);
+  saveState();
+  const e = state.editingExpenseId ? (state.expenses||[]).find(x => x.id === state.editingExpenseId) : null;
+  if (e) _renderExpRefundSection(e);
+  if (typeof renderContent === 'function') { try { renderContent(); } catch(_){} }
+  if (typeof updateHeader === 'function') { try { updateHeader(); } catch(_){} }
+  showToast('Refund removed', 1500);
 }
 
 function saveExpense() {
@@ -18508,6 +18565,11 @@ function runStatementReconciliation(ccAccountId, statementTxns, cycleOffset, sum
 
   const result = reconcileStatement(filteredStatementTxns, cycleExp, historyExp, { dateToleranceDays: 3 });
   result.skippedAlreadyResolved = skippedCount;
+  // Keep the raw credit lists so refund-recognition can be re-applied on every render
+  // (a refund logged mid-review must move its credit into "already recorded" at once).
+  result._rawCreditsUnmatched = (result.creditsUnmatched||[]).slice();
+  result._rawCreditsWithMatch = (result.creditsWithMatch||[]).slice();
+  applyRefundRecognition(ccAccountId, result);
   result.deferredOut = deferredOut;
   result.notYetBilled = notYetBilled;
   // Statement close, so the review can flag a logged-but-unbilled charge dated in
@@ -18821,6 +18883,17 @@ function reconcileDismissRefundPair(index) {
   renderReconciliationReview();
 }
 
+// "Record as refund" door: open the refund sheet pre-filled from this statement credit
+// (amount, date, card), so you can link it to the charge it came back from. Once saved,
+// the recognition pass moves it into "Refunds already recorded" automatically.
+function reconcileRecordAsRefund(index) {
+  const rc = window._reconciliation;
+  if (!rc) return;
+  const credit = rc.result.creditsUnmatched[index];
+  if (!credit) return;
+  openCCRefund(rc.ccAccountId, { amount: credit.amount, date: credit.date, note: credit.merchant || '' });
+}
+
 function reconcileDismissCredit(index) {
   const rc = window._reconciliation;
   const credit = rc ? rc.result.creditsUnmatched[index] : null;
@@ -18855,6 +18928,9 @@ function renderReconciliationReview() {
   const rc = window._reconciliation;
   if (!rc) return;
   const { result, cycleInfo, resolved, collapsed } = rc;
+  // Re-apply refund recognition each render, so a refund logged mid-review immediately
+  // moves its matching credit out of "handle this" into "already recorded".
+  if (result && rc.ccAccountId) { try { applyRefundRecognition(rc.ccAccountId, result); } catch(_){} }
 
   let existing = document.getElementById('reconcileReviewScreen');
   // Preserve scroll position across re-renders — every action (Dismiss, Defer,
@@ -19077,6 +19153,27 @@ function renderReconciliationReview() {
     html += '</div>';
   }
 
+  // Refunds already recorded in Spendly — informational, nothing to do
+  const _credLogged = result.creditsAlreadyLogged || [];
+  if (_credLogged.length) {
+    html += sectionHeader('creditlogged', '✅', 'Refunds already recorded', _credLogged.length, '#34C759');
+    if (!collapsed.creditlogged) {
+      html += '<div style="background:var(--surface);border-radius:0 0 var(--r) var(--r);overflow:hidden;margin-bottom:10px">';
+      _credLogged.forEach(({ credit, refund }) => {
+        const g = refund.linkedGoalId ? savingsCatById(refund.linkedGoalId) : null;
+        const dest = (refund.goalRestoredAmount > 0.005 && g) ? (g.icon + ' ' + g.name) : 'salary';
+        html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid var(--surface2)">' +
+          '<div style="min-width:0">' +
+            '<div style="font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (credit.merchant||'Refund') + ' · ' + fmt(credit.amount) + '</div>' +
+            '<div style="font-size:11px;color:var(--muted)">Recorded ' + fmtDateAU(refund.date) + ' → ' + dest + '</div>' +
+          '</div>' +
+          resolvedBadge('✓ Recorded') +
+        '</div>';
+      });
+      html += '</div>';
+    }
+  }
+
   // Credits with no match
   html += sectionHeader('creditunmatched', '❓', 'Credits with no plausible match', result.creditsUnmatched.length, 'var(--muted)');
   if (!collapsed.creditunmatched) {
@@ -19090,7 +19187,7 @@ function renderReconciliationReview() {
           '<div style="font-size:11px;color:var(--muted)">' + fmtDateAU(credit.date) + ' · ' + fmt(credit.amount) + '</div>' +
         '</div>' +
         (isResolved ? resolvedBadge('Handled') :
-          '<div style="display:flex;gap:6px">' + actionButton('💰 Income', 'reconcileCreditAsIncome(' + i + ')', '#34C759') + actionButton('Dismiss', 'reconcileDismissCredit(' + i + ')', 'var(--surface3)') + '</div>') +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + actionButton('↩ Record as refund', 'reconcileRecordAsRefund(' + i + ')', '#34C759') + actionButton('💰 Income', 'reconcileCreditAsIncome(' + i + ')', 'var(--surface3)') + actionButton('Dismiss', 'reconcileDismissCredit(' + i + ')', 'var(--surface3)') + '</div>') +
       '</div>';
     });
     if (result.creditsUnmatched.length === 0) html += '<div style="padding:14px 16px;font-size:12px;color:var(--muted)">No unexplained credits.</div>';
@@ -19264,7 +19361,15 @@ function saveClosingBalance(ccAccountId) {
   showToast('✅ Statement details saved', 2000);
 }
 
-function openCCRefund(accountId) {
+// opts (all optional): { expenseId, amount, date, note } — used by the transaction-level
+// "Log a refund" door and the reconciliation "Record as refund" door to pre-fill the sheet.
+function openCCRefund(accountId, opts) {
+  opts = opts || {};
+  // If an expense is passed but no card, default the card to that charge's card.
+  if (!accountId && opts.expenseId) {
+    const _e = (state.expenses||[]).find(x => x.id === opts.expenseId);
+    if (_e) accountId = _e.paymentAccountId;
+  }
   // Populate CC account dropdown
   const sel = document.getElementById('ccRefundAccount');
   if (!sel) return;
@@ -19272,38 +19377,153 @@ function openCCRefund(accountId) {
   sel.innerHTML = ccAccts.map(a =>
     '<option value="' + a.id + '"' + (a.id === accountId ? ' selected' : '') + '>' + (a.icon||'💳') + ' ' + a.name + '</option>'
   ).join('');
-  // Set today's date
-  document.getElementById('ccRefundDate').value = todayStr();
-  document.getElementById('ccRefundAmount').value = '';
-  document.getElementById('ccRefundNote').value = '';
+  const activeCard = sel.value;
+  _populateCCRefundExpenses(activeCard, opts.expenseId || '');
+  document.getElementById('ccRefundDate').value = opts.date || todayStr();
+  document.getElementById('ccRefundAmount').value = (opts.amount != null ? opts.amount : '');
+  document.getElementById('ccRefundNote').value = opts.note || '';
+  _onCCRefundExpenseChange();
   openModal('ccRefundModal');
   setTimeout(() => document.getElementById('ccRefundAmount').focus(), 350);
 }
 
+// List this card's charges you could be refunding — unsettled charges on the card,
+// most recent first, goal-funded ones flagged with the goal icon so the common case
+// (a refund on a goal-funded booking) is easy to pick.
+function _populateCCRefundExpenses(cardId, preselectId) {
+  const sel = document.getElementById('ccRefundExpense');
+  if (!sel) return;
+  const settled = new Set((state.ccPayments||[]).filter(p => !p.deleted).flatMap(p => p.expenseIds||[]));
+  const charges = (state.expenses||[])
+    .filter(e => e.paymentAccountId === cardId && (e.transactionType||'expense') !== 'saving')
+    .sort((a,b) => (b.date||'').localeCompare(a.date||''))
+    .slice(0, 60);
+  let opts = '<option value="">Not linked to a charge</option>';
+  charges.forEach(e => {
+    const g = e.linkedGoalId ? savingsCatById(e.linkedGoalId) : null;
+    const flag = (e.goalCoveredAmount > 0.01 && g) ? (g.icon + ' ') : '';
+    const paidTag = settled.has(e.id) ? ' · paid' : '';
+    const dt = e.date ? new Date(e.date+'T00:00:00').toLocaleDateString('en-AU',{day:'numeric',month:'short'}) : '';
+    const label = flag + (e.name || 'Charge') + ' · ' + fmt(e.amount) + ' · ' + dt + paidTag;
+    opts += '<option value="' + e.id + '"' + (e.id === preselectId ? ' selected' : '') + '>' + label + '</option>';
+  });
+  sel.innerHTML = opts;
+}
+
+function _onCCRefundCardChange() {
+  const cardId = document.getElementById('ccRefundAccount').value;
+  _populateCCRefundExpenses(cardId, '');
+  _onCCRefundExpenseChange();
+}
+
+// Show what will happen with the chosen charge: how much will go back to its goal vs
+// salary, so the behaviour is visible before saving.
+function _onCCRefundExpenseChange() {
+  const hint = document.getElementById('ccRefundGoalHint');
+  const expId = document.getElementById('ccRefundExpense').value;
+  if (!hint) return;
+  if (!expId) { hint.textContent = 'Reduces what you owe on the card (returns to salary).'; return; }
+  const e = (state.expenses||[]).find(x => x.id === expId);
+  if (!e) { hint.textContent = ''; return; }
+  const g = e.linkedGoalId ? savingsCatById(e.linkedGoalId) : null;
+  const alreadyRg = refundGoalRestoredForExpense(e.id);
+  const room = Math.max(0, Math.round(((e.goalCoveredAmount||0) - alreadyRg) * 100) / 100);
+  if (g && room > 0.005) {
+    hint.innerHTML = '↩ Goes back to <b>' + g.icon + ' ' + g.name + '</b> (up to ' + fmt(room) + '), then any extra to salary.';
+  } else {
+    hint.textContent = 'This charge wasn’t goal-funded — the refund returns to salary.';
+  }
+}
+
 function saveCCRefund() {
-  const amount = parseFloat(document.getElementById('ccRefundAmount').value);
+  const amount = Math.round(parseFloat(document.getElementById('ccRefundAmount').value) * 100) / 100;
   const date = document.getElementById('ccRefundDate').value;
-  const note = document.getElementById('ccRefundNote').value.trim() || 'Refund / Credit';
+  let note = document.getElementById('ccRefundNote').value.trim();
   const accountId = document.getElementById('ccRefundAccount').value;
+  const expId = document.getElementById('ccRefundExpense').value || null;
   if (!amount || amount <= 0) { showToast('Enter a valid amount', 2000); return; }
   if (!date) { showToast('Select a date', 2000); return; }
   if (!accountId) { showToast('Select a CC account', 2000); return; }
 
+  recordLinkedRefund({ accountId, amount, date, note, expenseId: expId });
+
+  saveState();
+  closeModal('ccRefundModal');
+  if (typeof renderContent === 'function') { try { renderContent(); } catch(_){} }
+  else renderAccounts();
+  if (typeof updateHeader === 'function') { try { updateHeader(); } catch(_){} }
+  // If a reconciliation review is open, refresh it so a just-recorded refund is
+  // recognised against its matching statement credit right away.
+  if (window._reconciliation && document.getElementById('reconcileReviewScreen') && typeof renderReconciliationReview === 'function') {
+    try { renderReconciliationReview(); } catch(_){}
+  }
+  showToast('✅ Refund of ' + fmt(amount) + ' recorded', 2500);
+}
+
+// Single source of truth for logging a refund — used by all three entry points
+// (card screen, transaction sheet, reconciliation). Creates the card credit, and if
+// the refund is linked to a goal-funded charge, restores that charge's goal (up to the
+// goal-funded portion; any excess returns to salary via the payment maths). Returns the
+// refund transaction id.
+function recordLinkedRefund(opts) {
+  const { accountId, amount, date } = opts;
+  let note = (opts.note || '').trim();
+  const expId = opts.expenseId || null;
+  const refundId = uid();
+  const e = expId ? (state.expenses||[]).find(x => x.id === expId) : null;
+
+  // How much of this refund restores the goal: the charge's goal-funded portion not
+  // already restored by earlier refunds. Anything beyond that returns to salary.
+  let goalRestoredAmount = 0;
+  let linkedGoalId = null;
+  if (e && e.linkedGoalId && (e.goalCoveredAmount||0) > 0.01) {
+    linkedGoalId = e.linkedGoalId;
+    const alreadyRg = refundGoalRestoredForExpense(e.id);
+    const room = Math.max(0, Math.round(((e.goalCoveredAmount||0) - alreadyRg) * 100) / 100);
+    goalRestoredAmount = Math.min(amount, room);
+  }
+  if (!note) note = e ? ('Refund: ' + (e.name || 'charge')) : 'Refund / Credit';
+
   if (!state.accountTransactions) state.accountTransactions = [];
   state.accountTransactions.push({
-    id: uid(),
+    id: refundId,
     type: 'ccRefund',
     toAccountId: accountId,
     amount,
     date,
     note,
     description: note,
+    linkedExpenseId: expId,
+    linkedGoalId,
+    goalRestoredAmount: Math.round(goalRestoredAmount * 100) / 100,
   });
 
-  saveState();
-  closeModal('ccRefundModal');
-  renderAccounts();
-  showToast('✅ Refund of ' + fmt(amount) + ' recorded', 2500);
+  // Restore the goal's money with a matching deposit, so the goal balance (and the
+  // true-offset it feeds) recovers. Tagged with refundTxnId so deleting the refund can
+  // unwind it cleanly.
+  if (goalRestoredAmount > 0.005 && linkedGoalId) {
+    if (!state.savingsDeposits) state.savingsDeposits = [];
+    const g = savingsCatById(linkedGoalId);
+    state.savingsDeposits.push({
+      id: uid(),
+      type: 'deposit',
+      catId: linkedGoalId,
+      amount: Math.round(goalRestoredAmount * 100) / 100,
+      date,
+      note: '↩ Refund: ' + (e && e.name ? e.name : 'charge'),
+      isRefundRestore: true,
+      refundTxnId: refundId,
+    });
+  }
+  return refundId;
+}
+
+// Remove a refund and unwind its goal restore (keeps the goal balance correct if a
+// refund is deleted). Used by the account-transaction delete path.
+function deleteLinkedRefund(refundId) {
+  const tx = (state.accountTransactions||[]).find(t => t.id === refundId);
+  if (tx) tx.deleted = true;
+  state.savingsDeposits = (state.savingsDeposits||[]).filter(d => d.refundTxnId !== refundId);
 }
 
 function toggleCCList(id) {
@@ -20487,8 +20707,32 @@ function getPendingCardGoalDebits() {
     const a = accountById(e.paymentAccountId);
     return a && a.type === 'credit';
   });
-  const total = Math.round(items.reduce((s,e) => s + e.goalCoveredAmount, 0) * 100) / 100;
+  // Net out any refund that's already been restored to the goal for a charge: that
+  // money is no longer "goal money sitting on the card" (it came back to the goal and
+  // won't leave the offset when the card is paid), so the real-offset figure must drop
+  // by it. Without this netting, a refund would restore the goal AND still count the
+  // full charge as pending-on-card, overstating the real offset by the refund amount.
+  const total = Math.round(items.reduce((s,e) =>
+    s + Math.max(0, (e.goalCoveredAmount||0) - refundGoalRestoredForExpense(e.id)), 0) * 100) / 100;
   return { total, items };
+}
+
+// ── Linked-refund helpers ───────────────────────────────────────────────────
+// A refund (ccRefund) can be LINKED to the specific charge it came back from
+// (linkedExpenseId). A linked refund restores money to the goal that funded that
+// charge (goalRestoredAmount) rather than reducing the salary side — so these
+// helpers let the payment maths and the offset calc net a charge's own refunds
+// without altering the charge itself (the full charge still matches the statement).
+function refundsForExpense(expId) {
+  if (!expId) return [];
+  return (state.accountTransactions||[]).filter(t =>
+    !t.deleted && t.type === 'ccRefund' && t.linkedExpenseId === expId);
+}
+function refundGoalRestoredForExpense(expId) {
+  return Math.round(refundsForExpense(expId).reduce((s,t) => s + (t.goalRestoredAmount||0), 0) * 100) / 100;
+}
+function refundTotalForExpense(expId) {
+  return Math.round(refundsForExpense(expId).reduce((s,t) => s + (t.amount||0), 0) * 100) / 100;
 }
 
 // Assign a credit card to a charge that was logged as 'cc' but has no card account
@@ -20844,6 +21088,40 @@ function editPendingAmount(pendingId) {
 // historyExpenses: a WIDER pool (e.g. 3 cycles back) used only for credit/refund matching
 function normalizeMerchant(str) {
   return (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+// Recognise statement credits that match a refund already logged against this card (a
+// ccRefund), so they are shown as "already recorded" rather than re-flagged as a credit
+// to handle — preventing the double-count of logging a refund and then being asked to add
+// it again at reconciliation. Rebuilt from the raw credit lists each call, so it stays
+// correct after a refund is logged mid-review. Each logged refund matches at most one
+// credit (by amount, within a few days).
+function applyRefundRecognition(ccAccountId, result) {
+  const rawUnmatched = result._rawCreditsUnmatched || result.creditsUnmatched || [];
+  const rawWithMatch = result._rawCreditsWithMatch || result.creditsWithMatch || [];
+  const loggedRefunds = (state.accountTransactions||[]).filter(t =>
+    !t.deleted && t.type === 'ccRefund' && t.toAccountId === ccAccountId);
+  const used = new Set();
+  const match = (credit) => {
+    const hit = loggedRefunds.find(r => !used.has(r.id) &&
+      Math.abs((r.amount||0) - credit.amount) < 0.01 &&
+      Math.abs(Math.round((new Date(r.date+'T00:00:00') - new Date(credit.date+'T00:00:00')) / 86400000)) <= 5);
+    if (hit) { used.add(hit.id); return hit; }
+    return null;
+  };
+  const alreadyLogged = [];
+  result.creditsUnmatched = rawUnmatched.filter(c => {
+    const r = match(c);
+    if (r) { alreadyLogged.push({ credit: c, refund: r }); return false; }
+    return true;
+  });
+  result.creditsWithMatch = rawWithMatch.filter(m => {
+    const r = match(m.credit);
+    if (r) { alreadyLogged.push({ credit: m.credit, refund: r }); return false; }
+    return true;
+  });
+  result.creditsAlreadyLogged = alreadyLogged;
+  return result;
 }
 
 function reconcileStatement(statementTxns, cycleExpenses, historyExpenses, options) {
@@ -21202,9 +21480,15 @@ function getCCGoalContributions(ccAcctId, cycleOffset) {
   // merchant refund imported as income). Both credit the card balance, so both must be
   // subtracted — previously only ccRefund was, leaving income-style refunds to inflate
   // the payment (real case: two $46.20 Qantas refunds overpaid the card by $92.40).
+  // UNLINKED refunds only: a plain ccRefund (no linkedExpenseId) or income logged on
+  // the card. These stay on the existing behaviour — they reduce the SALARY side, since
+  // an unattributed credit can't be assumed to offset a specific goal's contribution.
+  // A refund LINKED to a specific charge (linkedExpenseId) is handled per-charge below
+  // instead — it reduces that charge's own goal coverage/amount and restores the goal —
+  // so it must NOT also be netted from salary here, or the same credit counts twice.
   const refundsTotal = (state.accountTransactions||[])
     .filter(t => !t.deleted && t.date >= _pcsStr && t.date <= _pceStr && (
-      (t.type === 'ccRefund' && t.toAccountId === ccAcctId) ||
+      (t.type === 'ccRefund' && t.toAccountId === ccAcctId && !t.linkedExpenseId) ||
       (t.type === 'income' && t.accountId === ccAcctId)
     ))
     .reduce((s, t) => s + t.amount, 0);
@@ -21214,10 +21498,17 @@ function getCCGoalContributions(ccAcctId, cycleOffset) {
   let salaryTotal = 0;
   const _depIds = new Set((state.savingsDeposits||[]).map(d => d.id));
   unsettled.forEach(e => {
-    const covered = e.goalCoveredAmount || 0;
-    if (covered <= 0) { salaryTotal += e.amount; return; }
+    // Net this charge's own linked refunds: goal-restored portion reduces the goal
+    // coverage (the goal got it back), total refund reduces what's still owed. The
+    // charge's stored amount/goalCoveredAmount are left untouched so it keeps matching
+    // the statement line at full value.
+    const _Rg = refundGoalRestoredForExpense(e.id);
+    const _Rt = refundTotalForExpense(e.id);
+    const covered = Math.max(0, (e.goalCoveredAmount || 0) - _Rg);
+    const effAmount = Math.max(0, Math.round((e.amount - _Rt) * 100) / 100);
+    if (covered <= 0) { salaryTotal += effAmount; return; }
     const goalId = e.linkedGoalId;
-    if (!goalId) { salaryTotal += e.amount; return; }
+    if (!goalId) { salaryTotal += effAmount; return; }
     // If this charge's goal withdrawal ALREADY happened at log time (the money has
     // already left the goal), the payment must credit the full covered amount — it
     // must NOT re-check the goal's *current* balance and cap against it. The goal may
@@ -21227,17 +21518,17 @@ function getCCGoalContributions(ccAcctId, cycleOffset) {
     const alreadyWithdrawn = e.linkedWithdrawalId && _depIds.has(e.linkedWithdrawalId);
     let fromGoal;
     if (alreadyWithdrawn) {
-      fromGoal = Math.min(covered, e.amount);
+      fromGoal = Math.min(covered, effAmount);
       // do not decrement goalBalances — that money already left the goal previously
     } else {
       if (goalBalances[goalId] === undefined) {
         goalBalances[goalId] = totalSavedForCat(goalId);
       }
       const avail = goalBalances[goalId];
-      fromGoal = Math.min(covered, avail, e.amount);
+      fromGoal = Math.min(covered, avail, effAmount);
       goalBalances[goalId] = Math.round((avail - fromGoal) * 100) / 100;
     }
-    const fromSalary = Math.round((e.amount - fromGoal) * 100) / 100;
+    const fromSalary = Math.round((effAmount - fromGoal) * 100) / 100;
     salaryTotal += fromSalary;
     if (fromGoal > 0.005) {
       const existing = contributions.find(c => c.goalId === goalId);
@@ -21248,7 +21539,11 @@ function getCCGoalContributions(ccAcctId, cycleOffset) {
       }
     }
   });
-  const grossBeforeRefunds = Math.round(unsettled.reduce((s,e) => s+e.amount, 0) * 100) / 100;
+  // Gross is net of each charge's OWN linked refunds (what you still owe on it), then
+  // the unlinked refunds come off on top. Linked refunds are already reflected per-charge
+  // in salaryTotal/contributions, so they must not be subtracted again here.
+  const grossBeforeRefunds = Math.round(unsettled.reduce((s,e) =>
+    s + Math.max(0, Math.round((e.amount - refundTotalForExpense(e.id)) * 100) / 100), 0) * 100) / 100;
   const itemizedGrossTotal = Math.round((grossBeforeRefunds - refundsTotal) * 100) / 100;
   const itemizedSalaryTotal = Math.round((salaryTotal - refundsTotal) * 100) / 100;
 

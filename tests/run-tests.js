@@ -6527,6 +6527,95 @@ await check('header strip shows the uncovered overspend (shortfall) figure', () 
     'no shortfall line when within budget');
 });
 
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Linked refunds: one record, three doors — restores the goal, nets the card, recognised at reconciliation ──');
+
+await check('a goal-linked refund restores the goal and nets the card WITHOUT double-counting to salary (closing-balance mode)', () => {
+  ctx.state = buildMockState();
+  const { cycleStart, cycleEnd } = ctx.getCycleRange(0);
+  const d = ctx.dateToStr(cycleStart);
+  // Goal seeded $1000, then a $1000 goal-funded hotel charge on the card (money already
+  // withdrawn from the goal) → goal net $0. Card closing balance is the real $800 the
+  // statement shows after a $200 refund.
+  ctx.state.savingsDeposits.push({ id: 'd_seed', catId: 'goal1', amount: 1000, date: '2026-01-01', type: 'deposit' });
+  ctx.state.expenses.push({ id: 'e_h', date: d, amount: 1000, categoryId: 'cat1', name: 'Hotel',
+    paymentAccountId: 'cc1', linkedGoalId: 'goal1', goalCoveredAmount: 1000, linkedWithdrawalId: 'd_bp' });
+  ctx.state.savingsDeposits.push({ id: 'd_bp', catId: 'goal1', amount: 1000, date: d, type: 'bill-payment', linkedExpenseId: 'e_h' });
+  const cc = ctx.state.accounts.find(a => a.id === 'cc1');
+  cc.closingBalance = 800; cc.closingBalanceCycleEnd = ctx.dateToStr(cycleEnd);
+
+  assertEqual(ctx.totalSavedForCat('goal1'), 0, 'goal is at $0 before the refund (seeded 1000, spent 1000)');
+
+  ctx.recordLinkedRefund({ accountId: 'cc1', amount: 200, date: d, expenseId: 'e_h' });
+
+  // Goal gets its $200 back; the charge is left untouched so it still matches the statement.
+  assertEqual(ctx.totalSavedForCat('goal1'), 200, 'the $200 refund is restored to the goal it funded');
+  assertEqual(ctx.state.expenses.find(e => e.id === 'e_h').amount, 1000, 'the charge amount is NOT altered — it must still match the full statement line');
+  assertEqual(ctx.getPendingCardGoalDebits().total, 800, 'pending-on-card drops by the restored amount so the real offset stays correct');
+
+  const r = ctx.getCCGoalContributions('cc1', 0);
+  assertEqual(r.goalTotal, 800, 'the goal only needs to cover the net $800 now, not the original $1000');
+  assertEqual(r.salaryTotal, 0, 'nothing wrongly spills to salary — the refund went to the goal, not salary');
+  assertEqual(r.refundsTotal, 0, 'a goal-LINKED refund must NOT be netted as an unlinked salary refund (that would double-count it)');
+  assertTrue(!r.refundReturnsToSalary, 'no false "refund returns to salary" — the goal already got it back');
+});
+
+await check('a refund already logged against a card is RECOGNISED at reconciliation, not re-flagged (no "add both")', () => {
+  ctx.state = buildMockState();
+  const today = ctx.todayStr();
+  ctx.state.accountTransactions.push({ id: 'rf1', type: 'ccRefund', toAccountId: 'cc1', amount: 200, date: today,
+    linkedExpenseId: 'e_h', linkedGoalId: 'goal1', goalRestoredAmount: 200 });
+  // A statement whose credit line matches the already-logged refund, plus one that doesn't.
+  const result = {
+    _rawCreditsUnmatched: [ { amount: 200, date: today, merchant: 'HOTEL REFUND' }, { amount: 55, date: today, merchant: 'OTHER' } ],
+    _rawCreditsWithMatch: [],
+  };
+  ctx.applyRefundRecognition('cc1', result);
+  assertEqual(result.creditsAlreadyLogged.length, 1, 'the matching credit is recognised as already recorded');
+  assertEqual(result.creditsUnmatched.length, 1, 'only the genuinely-unexplained credit remains to handle');
+  assertEqual(result.creditsUnmatched[0].amount, 55, 'the unmatched one is the $55, never the recognised $200');
+  // A different amount must NOT be swallowed as recognised.
+  const result2 = { _rawCreditsUnmatched: [ { amount: 199, date: today, merchant: 'X' } ], _rawCreditsWithMatch: [] };
+  ctx.applyRefundRecognition('cc1', result2);
+  assertEqual(result2.creditsAlreadyLogged.length, 0, 'a credit that does not match a logged refund stays unmatched');
+});
+
+await check('refund larger than the goal-funded portion sends only the goal part back, overflow to salary', () => {
+  ctx.state = buildMockState();
+  const { cycleStart } = ctx.getCycleRange(0);
+  const d = ctx.dateToStr(cycleStart);
+  // $150 charge, $100 from the goal (already withdrawn), $50 from budget. Refund $120.
+  ctx.state.savingsDeposits.push({ id: 's2', catId: 'goal1', amount: 100, date: '2026-01-01', type: 'deposit' });
+  ctx.state.expenses.push({ id: 'e_s', date: d, amount: 150, categoryId: 'cat1', name: 'Split',
+    paymentAccountId: 'cc1', linkedGoalId: 'goal1', goalCoveredAmount: 100, linkedWithdrawalId: 'b2' });
+  ctx.state.savingsDeposits.push({ id: 'b2', catId: 'goal1', amount: 100, date: d, type: 'bill-payment', linkedExpenseId: 'e_s' });
+
+  ctx.recordLinkedRefund({ accountId: 'cc1', amount: 120, date: d, expenseId: 'e_s' });
+
+  const rf = ctx.state.accountTransactions.find(t => t.type === 'ccRefund');
+  assertEqual(rf.goalRestoredAmount, 100, 'only the $100 goal-funded portion is restored to the goal; the extra $20 is not forced into it');
+  assertEqual(ctx.totalSavedForCat('goal1'), 100, 'goal recovers exactly its $100');
+  const r = ctx.getCCGoalContributions('cc1', 0);
+  assertEqual(r.grossTotal, 30, 'you now owe $30 on this charge (150 − 120 refund)');
+  assertEqual(r.salaryTotal, 30, 'the $20 overflow reduces the salary side (was $50, now $30)');
+});
+
+await check('all three refund doors funnel through one shared record path (recordLinkedRefund)', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  // Door 1 (card screen) and the shared saver both go through recordLinkedRefund.
+  assertTrue(/function saveCCRefund\(\)[\s\S]*?recordLinkedRefund\(/.test(html), 'saveCCRefund must delegate to recordLinkedRefund');
+  // Door 2 (reconciliation) opens the same sheet, pre-filled from the statement credit.
+  assertTrue(/function reconcileRecordAsRefund\([\s\S]*?openCCRefund\(/.test(html), 'reconcileRecordAsRefund must open the shared refund sheet');
+  assertTrue(html.includes('↩ Record as refund'), 'the unmatched-credit row offers "Record as refund"');
+  // Door 3 (transaction) opens the same sheet pre-linked to the charge.
+  assertTrue(/function openRefundForCurrentExpense\([\s\S]*?openCCRefund\(/.test(html), 'the transaction door opens the shared refund sheet linked to the charge');
+  assertTrue(html.includes('Log a refund on this charge'), 'the Edit transaction sheet offers a refund action');
+  // The shared path creates both the card credit and the goal-restore deposit.
+  assertTrue(/recordLinkedRefund[\s\S]*?type: 'ccRefund'[\s\S]*?isRefundRestore: true/.test(html), 'recordLinkedRefund writes both the ccRefund and the tagged goal-restore deposit');
+  // Deleting a refund unwinds its restore deposit.
+  assertTrue(/function deleteLinkedRefund\([\s\S]*?refundTxnId !== refundId/.test(html), 'deleting a refund removes its goal-restore deposit');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
