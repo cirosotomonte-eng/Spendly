@@ -6684,11 +6684,11 @@ await check('December decoration is an Aussie summer mix, not snow (and _seedDec
   assertTrue(/\.page-decor\{[^}]*position:fixed[^}]*pointer-events:none/.test(html), 'the full-page layer is fixed and lets taps pass through');
   assertTrue(/\.page-decor\{[^}]*z-index:-1/.test(html) && /html\.occasion #app\{position:relative;z-index:0\}/.test(html),
     'the decoration sits BEHIND the content (negative z-index, with #app as the stacking context above it)');
-  assertTrue(/_seedDecor\(dec,[^;]*occ\.decor\.opacity, 11, 20, 16, 34\)/.test(html),
-    'the drift must be slow (11–20s) and bigger (16–34px), seeded into the full-page layer');
+  assertTrue(/_seedDecor\(dec,[^;]*occ\.decor\.opacity, 11, 20, 13, 26\)/.test(html),
+    'the drift must be slow (11–20s) and modestly sized (13–26px), seeded into the full-page layer');
   // _seedDecor honours the size range.
   const el2 = ctx.document.createElement('div');
-  ctx._seedDecor(el2, 5, '⭐', null, 0.8, 11, 20, 16, 34);
+  ctx._seedDecor(el2, 5, '⭐', null, 0.8, 11, 20, 13, 26);
   assertEqual(el2.childElementCount, 5, 'the page layer seeds its drifting pieces');
 });
 

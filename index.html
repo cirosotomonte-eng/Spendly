@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.147.0';
-const BUILD_TIME = '03 Dec 2026 9:56 PM AEDT';
+const APP_VERSION = '2.148.0';
+const BUILD_TIME = '03 Dec 2026 10:06 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -3652,7 +3652,7 @@ function applyFestiveBranding() {
       if (lbl) lbl.textContent = (occ.saveEmoji || '💚') + ' On track to save:';
       if (dec) {
         // Drift across the whole page: more pieces, bigger (16–34px), slow & gentle (11–20s).
-        if (occ.decor) _seedDecor(dec, (occ.decor.count||12) + 10, occ.decor.char, occ.decor.color, occ.decor.opacity, 11, 20, 16, 34);
+        if (occ.decor) _seedDecor(dec, (occ.decor.count||12) + 10, occ.decor.char, occ.decor.color, occ.decor.opacity, 11, 20, 13, 26);
         else dec.innerHTML = '';
       }
     } else {
