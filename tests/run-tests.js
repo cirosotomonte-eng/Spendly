@@ -6641,18 +6641,46 @@ await check('festive logo assets exist and are gated behind the festive class (n
   assertTrue(/html\.festive \.arc-default\{opacity:0\}/.test(html), 'the normal arc is hidden in festive mode so the candy-cane one replaces it');
 });
 
-await check('festive logged-in header: backdrop + greeting + quote are December-gated, content stays above', () => {
+await check('occasion header: backdrop is gated behind the occasion class, content stays above', () => {
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
-  // Header backdrop markup + its gating.
-  assertTrue(html.includes('hd-festive') && html.includes('headerSnow'), 'the header festive backdrop + snow must be present');
-  assertTrue(/html\.festive \.hd-festive\{display:block\}/.test(html), 'the header backdrop only shows in festive mode');
-  assertTrue(/html\.festive \.header > \*:not\(\.hd-festive\)\{position:relative;z-index:1\}/.test(html),
-    'header content must be lifted above the backdrop so the snow/glow never sits over the numbers');
-  // Greeting swaps to a tree only in festive season (reverts automatically otherwise).
-  assertTrue(/if \(isFestiveSeason\(\)\) emoji = '🎄'/.test(html), 'the greeting emoji becomes a tree only in December');
-  // Festive quotes are gated behind isFestiveSeason, not shown year-round.
-  assertTrue(/if \(isFestiveSeason\(\)\)\s*\{[\s\S]*?festive\[day % festive\.length\]/.test(html),
-    'festive quotes must be gated to the season');
+  assertTrue(html.includes('hd-festive') && html.includes('headerSnow'), 'the header backdrop + decoration layer must be present');
+  assertTrue(/html\.occasion \.hd-festive\{display:block\}/.test(html), 'the header backdrop only shows when an occasion is active');
+  assertTrue(/html\.occasion \.header > \*:not\(\.hd-festive\)\{position:relative;z-index:1\}/.test(html),
+    'header content must be lifted above the backdrop so the glow/decoration never sits over the numbers');
+  // Glow colours are theme-driven via CSS vars (so each occasion can recolour it).
+  assertTrue(/var\(--occ-c1,transparent\)/.test(html) && /var\(--occ-c2,transparent\)/.test(html), 'the glow must be driven by per-occasion CSS vars');
+  // Greeting + quotes come from the active occasion, not a hardcoded December check.
+  assertTrue(/if \(occ && occ\.emoji\) emoji = occ\.emoji/.test(html), 'the greeting emoji comes from the active occasion');
+  assertTrue(/occ\.quotes\[day % occ\.quotes\.length\]/.test(html), 'quotes come from the active occasion');
+});
+
+await check('occasions: special dates resolve to the right theme and ordinary days stay plain', () => {
+  assertTrue(typeof ctx.getActiveOccasion === 'function', 'getActiveOccasion() must exist');
+  const xmas = ctx.getActiveOccasion(new Date(2026, 11, 25));
+  assertEqual(xmas && xmas.id, 'christmas-day', 'Dec 25 is Christmas Day');
+  assertTrue(xmas.emoji === '🎄' && xmas.quotes.some(q => /Merry Christmas/.test(q)), 'Christmas Day has the tree + a Merry Christmas quote');
+  const season = ctx.getActiveOccasion(new Date(2026, 11, 10));
+  assertEqual(season && season.id, 'christmas', 'a plain December day is the Christmas season');
+  const boxing = ctx.getActiveOccasion(new Date(2026, 11, 26));
+  assertEqual(boxing && boxing.id, 'boxingday', 'Dec 26 overrides the season as Boxing Day');
+  const plain = ctx.getActiveOccasion(new Date(2026, 2, 3)); // 3 Mar — nothing special
+  assertEqual(plain, null, 'an ordinary day has NO occasion, so the app stays in its normal look');
+});
+
+await check('ANZAC Day is themed solemnly — no falling decoration, respectful quote', () => {
+  const anzac = ctx.getActiveOccasion(new Date(2026, 3, 25)); // 25 Apr
+  assertEqual(anzac && anzac.id, 'anzac', '25 Apr is ANZAC Day');
+  assertEqual(anzac.tone, 'solemn', 'ANZAC Day must carry a solemn tone');
+  assertEqual(anzac.decor, null, 'no snow/sparkle/party decoration on a day of remembrance');
+  assertTrue(anzac.quotes.some(q => /Lest we forget/.test(q)), 'the quote is respectful (Lest we forget)');
+  assertTrue(!anzac.saveEmoji, 'the save strip is not given a celebratory emoji on ANZAC Day');
+});
+
+await check('Easter window tracks the moving date (computed, not hardcoded)', () => {
+  // Easter Sunday 2026 is 5 Apr → Good Friday 3 Apr, Easter Monday 6 Apr.
+  assertEqual((ctx.getActiveOccasion(new Date(2026,3,3))||{}).id, 'easter', 'Good Friday 2026 (3 Apr) is in the Easter window');
+  assertEqual((ctx.getActiveOccasion(new Date(2026,3,6))||{}).id, 'easter', 'Easter Monday 2026 (6 Apr) is in the Easter window');
+  assertEqual(ctx.getActiveOccasion(new Date(2026,3,10)), null, 'a week after Easter is back to normal');
 });
 
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
