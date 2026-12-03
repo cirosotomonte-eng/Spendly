@@ -6678,6 +6678,10 @@ await check('December decoration is an Aussie summer mix, not snow (and _seedDec
   const el = ctx.document.createElement('div');
   ctx._seedDecor(el, 8, ['🌞','🦘','⭐'], null, 0.8);
   assertEqual(el.childElementCount, 8, 'eight drifting pieces are created from the mix');
+  // The logged-in header uses a slow, gentle drift (long animation duration).
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  assertTrue(/_seedDecor\(dec,[^;]*occ\.decor\.opacity, 11, 20\)/.test(html),
+    'the header decoration must drift slowly (11–20s duration), not at the default speed');
 });
 
 await check('ANZAC Day is themed solemnly — no falling decoration, respectful quote', () => {
