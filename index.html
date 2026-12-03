@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.146.0';
-const BUILD_TIME = '03 Dec 2026 9:51 PM AEDT';
+const APP_VERSION = '2.147.0';
+const BUILD_TIME = '03 Dec 2026 9:56 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -579,8 +579,9 @@ async function applyUpdate() {
   .hd-snow{position:absolute;inset:0;overflow:hidden}
   .hd-snow span{position:absolute;top:-14px;opacity:.5;animation:snowFall linear infinite;will-change:transform}
   /* Full-page drifting decoration (any active occasion) — fixed over the whole viewport,
-     behind the sticky nav/FAB/modals, taps pass straight through. */
-  .page-decor{display:none;position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+     BEHIND the content/cards (shows through the gaps), taps pass straight through. */
+  .page-decor{display:none;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+  html.occasion #app{position:relative;z-index:0}
   html.occasion .page-decor{display:block}
   .page-decor span{position:absolute;top:-30px;animation:snowFall linear infinite;will-change:transform}
 </style>
