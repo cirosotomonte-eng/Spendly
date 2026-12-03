@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.139.0';
-const BUILD_TIME = '03 Dec 2026 8:06 PM AEDT';
+const APP_VERSION = '2.140.0';
+const BUILD_TIME = '03 Dec 2026 8:15 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -570,6 +570,13 @@ async function applyUpdate() {
   .arc-festive{display:none}
   html.festive .arc-festive{display:block}
   html.festive .arc-default{opacity:0}
+  /* Logged-in header backdrop (December only) — snow/glow clipped to the header, content lifted above */
+  .hd-festive{display:none;position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+  html.festive .header{position:relative}
+  html.festive .hd-festive{display:block}
+  html.festive .header > *:not(.hd-festive){position:relative;z-index:1}
+  .hd-snow{position:absolute;inset:0;overflow:hidden}
+  .hd-snow span{position:absolute;top:-14px;color:#fff;opacity:.5;animation:snowFall linear infinite;will-change:transform}
 </style>
 <script>try{document.documentElement.classList.toggle('festive', new Date().getMonth()===11);}catch(e){}</script>
 
@@ -898,6 +905,18 @@ async function applyUpdate() {
 
 <div id="app">
   <div class="header">
+    <!-- Festive header backdrop: soft glow + gentle snow (December only, clipped to the header) -->
+    <div class="hd-festive" id="headerFestive" aria-hidden="true">
+      <svg width="100%" height="100%" viewBox="0 0 390 230" preserveAspectRatio="xMidYMin slice" style="position:absolute;inset:0">
+        <defs>
+          <radialGradient id="hdGlowR" cx="22%" cy="8%" r="55%"><stop offset="0%" stop-color="#e3342f" stop-opacity="0.20"/><stop offset="100%" stop-color="#e3342f" stop-opacity="0"/></radialGradient>
+          <radialGradient id="hdGlowG" cx="80%" cy="6%" r="55%"><stop offset="0%" stop-color="#2ecc71" stop-opacity="0.18"/><stop offset="100%" stop-color="#2ecc71" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="390" height="230" fill="url(#hdGlowR)"/>
+        <rect width="390" height="230" fill="url(#hdGlowG)"/>
+      </svg>
+      <div class="hd-snow" id="headerSnow"></div>
+    </div>
     <div class="header-top" style="flex-direction:column;align-items:stretch;gap:4px">
       <div style="display:flex;align-items:center;justify-content:space-between">
         <span style="font-size:15px;font-weight:700;letter-spacing:-0.2px;color:var(--text)" id="headerGreeting">Good morning</span>
@@ -943,7 +962,7 @@ async function applyUpdate() {
     <!-- Projected savings for the current cycle — visible on every tab, shrinks as you spend -->
     <div id="projSaveStrip" style="display:none;flex-direction:column;align-items:stretch;margin-top:10px;background:var(--surface);border-radius:12px;padding:10px 14px;border:1px solid var(--border)">
       <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
-        <div style="font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;flex-shrink:0">💚 On track to save:</div>
+        <div style="font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;flex-shrink:0" id="projSaveLabel">💚 On track to save:</div>
         <div style="text-align:right;display:flex;align-items:baseline;gap:7px;min-width:0">
           <span id="projSaveAmount" style="font-size:19px;font-weight:800;color:#34C759">—</span>
           <span id="projSaveNote" style="font-size:11px;color:var(--muted)"></span>
@@ -3475,23 +3494,27 @@ function todayStr() {
 function isFestiveSeason() {
   try { return new Date().getMonth() === 11; } catch (_) { return false; }
 }
-// Toggle the festive class and seed splash snow if needed. Idempotent — safe to re-run.
+// Toggle the festive class and seed snow if needed. Idempotent — safe to re-run.
+function _seedSnow(el, n, maxPx) {
+  if (!el || el.childElementCount) return;
+  for (let i = 0; i < n; i++) {
+    const f = document.createElement('span');
+    f.textContent = '❄';
+    f.style.left = (Math.random()*100) + '%';
+    f.style.fontSize = (6 + Math.random()*(maxPx-6)) + 'px';
+    f.style.animationDuration = (3 + Math.random()*3) + 's';
+    f.style.animationDelay = (-Math.random()*5) + 's';
+    el.appendChild(f);
+  }
+}
 function applyFestiveBranding() {
   try {
     document.documentElement.classList.toggle('festive', isFestiveSeason());
     if (isFestiveSeason()) {
-      const s = document.getElementById('launchSnow');
-      if (s && !s.childElementCount) {
-        for (let i = 0; i < 16; i++) {
-          const f = document.createElement('span');
-          f.textContent = '❄';
-          f.style.left = (Math.random()*100) + '%';
-          f.style.fontSize = (7 + Math.random()*9) + 'px';
-          f.style.animationDuration = (3 + Math.random()*3) + 's';
-          f.style.animationDelay = (-Math.random()*5) + 's';
-          s.appendChild(f);
-        }
-      }
+      _seedSnow(document.getElementById('launchSnow'), 16, 16);
+      _seedSnow(document.getElementById('headerSnow'), 14, 13);
+      const lbl = document.getElementById('projSaveLabel');
+      if (lbl && lbl.textContent.indexOf('🎄') === -1) lbl.textContent = '🎄 On track to save:';
     }
   } catch (_) {}
 }
@@ -4393,6 +4416,7 @@ function getGreeting() {
   if (hour < 12)      { period = 'Good morning'; emoji = '☀️'; }
   else if (hour < 17) { period = 'Good afternoon'; emoji = '🌤'; }
   else                { period = 'Good evening'; emoji = '🌙'; }
+  if (isFestiveSeason()) emoji = '🎄'; // festive greeting in December
   return name ? `${period}, ${name} ${emoji}` : `${period} ${emoji}`;
 }
 
@@ -4401,8 +4425,20 @@ function updateGreetingAndQuote() {
   const quoteEl = document.getElementById('headerQuote');
   if (greetEl) greetEl.textContent = getGreeting();
   if (quoteEl) {
-    const { text, attr } = getDailyQuote();
-    quoteEl.textContent = '\u201c' + text + '\u201d' + (attr && attr !== 'Spendly' ? ' \u2014 ' + attr : '');
+    if (isFestiveSeason()) {
+      const festive = [
+        "\u2019Tis the season to save \ud83c\udf81",
+        "Deck the halls, not the credit card \ud83c\udf84",
+        "Merry spending \u2014 wisely \u2728",
+        "Give generously, budget cheerfully \u26c4",
+        "A little saved each day keeps January\u2019s blues away \u2744\ufe0f",
+      ];
+      const day = Math.floor(Date.now() / 86400000);
+      quoteEl.textContent = festive[day % festive.length];
+    } else {
+      const { text, attr } = getDailyQuote();
+      quoteEl.textContent = '\u201c' + text + '\u201d' + (attr && attr !== 'Spendly' ? ' \u2014 ' + attr : '');
+    }
   }
 }
 

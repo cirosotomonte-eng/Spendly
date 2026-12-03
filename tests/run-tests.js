@@ -6641,6 +6641,20 @@ await check('festive logo assets exist and are gated behind the festive class (n
   assertTrue(/html\.festive \.arc-default\{opacity:0\}/.test(html), 'the normal arc is hidden in festive mode so the candy-cane one replaces it');
 });
 
+await check('festive logged-in header: backdrop + greeting + quote are December-gated, content stays above', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  // Header backdrop markup + its gating.
+  assertTrue(html.includes('hd-festive') && html.includes('headerSnow'), 'the header festive backdrop + snow must be present');
+  assertTrue(/html\.festive \.hd-festive\{display:block\}/.test(html), 'the header backdrop only shows in festive mode');
+  assertTrue(/html\.festive \.header > \*:not\(\.hd-festive\)\{position:relative;z-index:1\}/.test(html),
+    'header content must be lifted above the backdrop so the snow/glow never sits over the numbers');
+  // Greeting swaps to a tree only in festive season (reverts automatically otherwise).
+  assertTrue(/if \(isFestiveSeason\(\)\) emoji = '🎄'/.test(html), 'the greeting emoji becomes a tree only in December');
+  // Festive quotes are gated behind isFestiveSeason, not shown year-round.
+  assertTrue(/if \(isFestiveSeason\(\)\)\s*\{[\s\S]*?festive\[day % festive\.length\]/.test(html),
+    'festive quotes must be gated to the season');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
