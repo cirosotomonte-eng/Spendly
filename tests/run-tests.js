@@ -6698,6 +6698,18 @@ await check('birthdays + weekday-based occasions resolve correctly (and birthday
   assertEqual(ctx.getActiveOccasion(dayAfterCup), null, 'the day after Melbourne Cup has no occasion');
 });
 
+await check("New Year's resolution nudge shows 2–7 Jan, is tappable to goals, and leaves Jan 1 as New Year", () => {
+  assertEqual((ctx.getActiveOccasion(new Date(2027,0,1))||{}).id, 'newyear', 'Jan 1 stays the New Year celebration');
+  const res = ctx.getActiveOccasion(new Date(2027,0,2)) || {};
+  assertEqual(res.id, 'resolution', 'Jan 2 is the resolution nudge');
+  assertEqual(res.tapTo, 'goals', 'the nudge is tappable and targets the goals screen');
+  assertEqual((ctx.getActiveOccasion(new Date(2027,0,7))||{}).id, 'resolution', 'Jan 7 is still within the nudge window');
+  assertEqual(ctx.getActiveOccasion(new Date(2027,0,8)), null, 'Jan 8 is back to normal');
+  // The quote wiring must turn a tapTo occasion into a real click that switches tab.
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  assertTrue(/if \(occ\.tapTo\)[\s\S]*?switchTab\(occ\.tapTo\)/.test(html), 'a tappable occasion wires the quote to switchTab');
+});
+
 await check('Easter window tracks the moving date (computed, not hardcoded)', () => {
   // Easter Sunday 2026 is 5 Apr → Good Friday 3 Apr, Easter Monday 6 Apr.
   assertEqual((ctx.getActiveOccasion(new Date(2026,3,3))||{}).id, 'easter', 'Good Friday 2026 (3 Apr) is in the Easter window');

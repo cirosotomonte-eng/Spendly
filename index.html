@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.142.0';
-const BUILD_TIME = '03 Dec 2026 9:15 PM AEDT';
+const APP_VERSION = '2.143.0';
+const BUILD_TIME = '03 Dec 2026 9:24 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -3539,6 +3539,12 @@ function getActiveOccasion(d) {
     if (md === '1-1') return { id:'newyear', emoji:'🎆', saveEmoji:'🎆', tone:'fun',
       glow:['rgba(255,196,0,0.18)','rgba(150,90,230,0.16)'], decor:{char:'✨',color:'#ffd54a',count:12,opacity:0.8},
       quotes:["Happy New Year! 🎆", "New year, new savings goals ✨", "Here's to a richer you this year 🥂"] };
+    // New Year's resolution nudge — first week of January (after New Year's Day). The quote
+    // is tappable (tapTo) and jumps to the goals screen to set/review a resolution.
+    if (mo === 1 && day >= 2 && day <= 7) return { id:'resolution', emoji:'🎯', saveEmoji:'🎯', tone:'fun',
+      glow:['rgba(255,196,0,0.16)','rgba(90,150,240,0.16)'], decor:{char:'✨',color:'#ffd54a',count:10,opacity:0.75},
+      tapTo:'goals',
+      quotes:["New year — tap to set your savings goals 🎯", "A fresh year to grow your savings 🌱", "What's your money resolution this year? ✨", "Set a goal, make it a great year 🎯"] };
     // Australia Day
     if (md === '1-26') return { id:'australiaday', emoji:'🇦🇺', saveEmoji:'🇦🇺', tone:'fun',
       glow:['rgba(0,132,61,0.16)','rgba(255,205,0,0.16)'], decor:{char:'✨',color:'#ffd200',count:9,opacity:0.7},
@@ -4548,9 +4554,17 @@ function updateGreetingAndQuote() {
   if (greetEl) greetEl.textContent = getGreeting();
   if (quoteEl) {
     const occ = getActiveOccasion();
+    // Reset any tap affordance from a previous render (the element is reused).
+    quoteEl.onclick = null; quoteEl.style.cursor = ''; quoteEl.style.textDecoration = '';
     if (occ && occ.quotes && occ.quotes.length) {
       const day = Math.floor(Date.now() / 86400000);
       quoteEl.textContent = occ.quotes[day % occ.quotes.length];
+      // Tappable nudge (e.g. the New Year's resolution) \u2014 jump to the linked screen.
+      if (occ.tapTo) {
+        quoteEl.style.cursor = 'pointer';
+        quoteEl.style.textDecoration = 'underline dotted';
+        quoteEl.onclick = () => { try { switchTab(occ.tapTo); } catch (_) {} };
+      }
     } else {
       const { text, attr } = getDailyQuote();
       quoteEl.textContent = '\u201c' + text + '\u201d' + (attr && attr !== 'Spendly' ? ' \u2014 ' + attr : '');
