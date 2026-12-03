@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.138.0';
-const BUILD_TIME = '03 Dec 2026 9:22 AM AEDT';
+const APP_VERSION = '2.139.0';
+const BUILD_TIME = '03 Dec 2026 8:06 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -559,10 +559,24 @@ async function applyUpdate() {
 </head>
 <body>
 
+<!-- ── Festive (December) branding: auto-on in December, reverts to the normal 💚 on 1 Jan ── -->
+<style>
+  .festive-hat{display:none;position:absolute;z-index:6;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+  html.festive .festive-hat{display:block}
+  .snow-layer{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+  html.festive .snow-layer{display:block}
+  .snow-layer span{position:absolute;top:-16px;color:#fff;opacity:.7;animation:snowFall linear infinite;will-change:transform}
+  @keyframes snowFall{to{transform:translateY(118vh)}}
+  .arc-festive{display:none}
+  html.festive .arc-festive{display:block}
+  html.festive .arc-default{opacity:0}
+</style>
+<script>try{document.documentElement.classList.toggle('festive', new Date().getMonth()===11);}catch(e){}</script>
+
 <div id="welcomeScreen" style="display:none;opacity:0;" data-ready="false">
   <!-- Page 1: Splash -->
   <div id="wbPage1" style="display:flex;flex-direction:column;align-items:center;width:100%">
-    <div class="wb-logo" id="wbLogo">💚</div>
+    <div class="wb-logo" id="wbLogo"><span style="position:relative;display:inline-block">💚<svg class="festive-hat" viewBox="0 0 40 34" width="34" style="top:0;right:-9px;transform:rotate(16deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg></span></div>
     <div class="wb-title" id="wbTitle">Spendly</div>
     <div class="wb-desc" id="wbDesc">Your personal finance companion.<br>Track spending, hit savings goals, and keep more of your money.</div>
     <div class="wb-features" id="wbFeatures">
@@ -798,6 +812,10 @@ async function applyUpdate() {
   <div style="position:absolute;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(52,199,89,0.1) 0%,transparent 70%);bottom:40px;left:-60px;animation:orb2 8s ease-in-out infinite"></div>
   <div style="position:absolute;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(79,142,247,0.08) 0%,transparent 70%);bottom:180px;right:40px;animation:orb3 5s ease-in-out infinite"></div>
 
+  <!-- Festive snow (December only) -->
+  <div class="snow-layer" id="launchSnow"></div>
+  <script>try{if(new Date().getMonth()===11){var _sn=document.getElementById('launchSnow');for(var i=0;i<16;i++){var f=document.createElement('span');f.textContent='❄';f.style.left=(Math.random()*100)+'%';f.style.fontSize=(7+Math.random()*9)+'px';f.style.animationDuration=(3+Math.random()*3)+'s';f.style.animationDelay=(-Math.random()*5)+'s';_sn.appendChild(f);}}}catch(e){}</script>
+
   <!-- Main content -->
   <div style="position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 40px">
 
@@ -806,7 +824,7 @@ async function applyUpdate() {
       <!-- Soft glow behind -->
       <div style="position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(79,142,247,0.18) 0%,transparent 70%)"></div>
       <!-- Spinning arc — thin, elegant -->
-      <svg width="96" height="96" viewBox="0 0 96 96" style="position:absolute;inset:0;animation:spinRing 2.4s linear infinite">
+      <svg class="arc-default" width="96" height="96" viewBox="0 0 96 96" style="position:absolute;inset:0;animation:spinRing 2.4s linear infinite">
         <defs>
           <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stop-color="#4F8EF7" stop-opacity="0"/>
@@ -817,8 +835,22 @@ async function applyUpdate() {
         <circle cx="48" cy="48" r="44" fill="none" stroke="rgba(79,142,247,0.1)" stroke-width="1.5"/>
         <circle cx="48" cy="48" r="44" fill="none" stroke="url(#arcGrad)" stroke-width="1.5" stroke-dasharray="120 157" stroke-linecap="round"/>
       </svg>
+      <!-- Festive candy-cane arc (December only) -->
+      <svg class="arc-festive" width="96" height="96" viewBox="0 0 96 96" style="position:absolute;inset:0;animation:spinRing 2.4s linear infinite">
+        <defs>
+          <linearGradient id="arcGradXmas" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#e3342f"/>
+            <stop offset="50%" stop-color="#2ecc71"/>
+            <stop offset="100%" stop-color="#e3342f" stop-opacity="0.3"/>
+          </linearGradient>
+        </defs>
+        <circle cx="48" cy="48" r="44" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1.5"/>
+        <circle cx="48" cy="48" r="44" fill="none" stroke="url(#arcGradXmas)" stroke-width="2" stroke-dasharray="10 10" stroke-linecap="round"/>
+      </svg>
       <!-- Emoji, no box -->
       <div style="font-size:42px;line-height:1;position:relative;z-index:1">💚</div>
+      <!-- Santa hat (December only) -->
+      <svg class="festive-hat" viewBox="0 0 40 34" width="40" style="top:14px;right:22px;transform:rotate(14deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg>
     </div>
 
     <!-- App name -->
@@ -846,7 +878,7 @@ async function applyUpdate() {
 
 <!-- Auth screen -->
 <div id="authScreen" class="hidden">
-  <div class="auth-logo">💚</div>
+  <div class="auth-logo"><span style="position:relative;display:inline-block">💚<svg class="festive-hat" viewBox="0 0 40 34" width="29" style="top:5px;right:5px;transform:rotate(15deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg></span></div>
   <div class="auth-title">Spendly</div>
   <div class="auth-sub">Your personal finance companion.<br>Sign in to access your data.</div>
   <div class="auth-tabs">
@@ -3438,6 +3470,30 @@ function fmtCell(v) {
 function todayStr() {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+// Festive branding is on through December and reverts automatically on 1 Jan.
+function isFestiveSeason() {
+  try { return new Date().getMonth() === 11; } catch (_) { return false; }
+}
+// Toggle the festive class and seed splash snow if needed. Idempotent — safe to re-run.
+function applyFestiveBranding() {
+  try {
+    document.documentElement.classList.toggle('festive', isFestiveSeason());
+    if (isFestiveSeason()) {
+      const s = document.getElementById('launchSnow');
+      if (s && !s.childElementCount) {
+        for (let i = 0; i < 16; i++) {
+          const f = document.createElement('span');
+          f.textContent = '❄';
+          f.style.left = (Math.random()*100) + '%';
+          f.style.fontSize = (7 + Math.random()*9) + 'px';
+          f.style.animationDuration = (3 + Math.random()*3) + 's';
+          f.style.animationDelay = (-Math.random()*5) + 's';
+          s.appendChild(f);
+        }
+      }
+    }
+  } catch (_) {}
 }
 function dateToStr(d) {
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
@@ -23935,6 +23991,7 @@ function hideLaunchScreen(callback) {
 
 async function init() {
   state.currentTab = 'expenses';
+  applyFestiveBranding(); // December-only festive logo/snow; reverts automatically in Jan
   applyModeUI(); // hide/show cloud-only UI elements
   setupAutoModeListener(); // keep theme live-updating if system light/dark changes while app is open
 

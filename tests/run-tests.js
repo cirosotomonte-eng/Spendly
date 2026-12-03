@@ -6616,6 +6616,31 @@ await check('all three refund doors funnel through one shared record path (recor
   assertTrue(/function deleteLinkedRefund\([\s\S]*?refundTxnId !== refundId/.test(html), 'deleting a refund removes its goal-restore deposit');
 });
 
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Festive (December) branding ──');
+
+await check('festive branding is gated to December and reverts automatically otherwise', () => {
+  assertTrue(typeof ctx.isFestiveSeason === 'function', 'isFestiveSeason() must exist');
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  // Must key off December (month index 11), not a hardcoded always-on flag.
+  assertTrue(/function isFestiveSeason\(\)\s*\{[\s\S]*?getMonth\(\)\s*===\s*11/.test(html),
+    'isFestiveSeason must check getMonth()===11 so it switches off outside December');
+  // applyFestiveBranding toggles the class by the season (so Jan reverts), never force-on.
+  assertTrue(/classList\.toggle\('festive',\s*isFestiveSeason\(\)\)/.test(html),
+    'the festive class must be TOGGLED by the season, so it clears itself on 1 Jan');
+});
+
+await check('festive logo assets exist and are gated behind the festive class (not shown year-round)', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  assertTrue(html.includes('festive-hat'), 'the Santa-hat overlay markup must be present');
+  assertTrue(html.includes('arc-festive') && html.includes('arcGradXmas'), 'the candy-cane arc must be present');
+  assertTrue(html.includes('snow-layer') && html.includes('launchSnow'), 'the splash snow layer must be present');
+  // All festive visuals default to hidden and only show under html.festive.
+  assertTrue(/\.festive-hat\{[^}]*display:none/.test(html), 'the hat is hidden by default');
+  assertTrue(/html\.festive \.festive-hat\{display:block\}/.test(html), 'the hat only shows in festive mode');
+  assertTrue(/html\.festive \.arc-default\{opacity:0\}/.test(html), 'the normal arc is hidden in festive mode so the candy-cane one replaces it');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
