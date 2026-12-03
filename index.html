@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.145.0';
-const BUILD_TIME = '03 Dec 2026 9:43 PM AEDT';
+const APP_VERSION = '2.146.0';
+const BUILD_TIME = '03 Dec 2026 9:51 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -578,6 +578,11 @@ async function applyUpdate() {
   .hd-glow{position:absolute;inset:0;background:radial-gradient(55% 130px at 22% 0%, var(--occ-c1,transparent) 0%, transparent 60%),radial-gradient(55% 130px at 80% 0%, var(--occ-c2,transparent) 0%, transparent 60%)}
   .hd-snow{position:absolute;inset:0;overflow:hidden}
   .hd-snow span{position:absolute;top:-14px;opacity:.5;animation:snowFall linear infinite;will-change:transform}
+  /* Full-page drifting decoration (any active occasion) — fixed over the whole viewport,
+     behind the sticky nav/FAB/modals, taps pass straight through. */
+  .page-decor{display:none;position:fixed;inset:0;z-index:5;pointer-events:none;overflow:hidden}
+  html.occasion .page-decor{display:block}
+  .page-decor span{position:absolute;top:-30px;animation:snowFall linear infinite;will-change:transform}
 </style>
 <script>try{document.documentElement.classList.toggle('festive', new Date().getMonth()===11);}catch(e){}</script>
 
@@ -905,8 +910,10 @@ async function applyUpdate() {
 </div>
 
 <div id="app">
+  <!-- Full-page occasion decoration (drifts across the whole screen, behind controls) -->
+  <div class="page-decor" id="pageDecor" aria-hidden="true"></div>
   <div class="header">
-    <!-- Occasion header backdrop: theme-driven glow + drifting decoration (clipped to the header) -->
+    <!-- Occasion header backdrop: theme-driven glow (clipped to the header) -->
     <div class="hd-festive" id="headerFestive" aria-hidden="true">
       <div class="hd-glow"></div>
       <div class="hd-snow" id="headerSnow"></div>
@@ -3604,18 +3611,19 @@ function getActiveOccasion(d) {
 // Seed a drifting-decoration layer (snow, sparkles, hearts, an Aussie summer mix…).
 // `char` may be a single glyph or an array — each drifting piece picks one at random.
 // Idempotent.
-function _seedDecor(el, n, char, color, opacity, durMin, durMax) {
+function _seedDecor(el, n, char, color, opacity, durMin, durMax, sizeMin, sizeMax) {
   if (!el) return;
   if (el.childElementCount) return;
   const chars = Array.isArray(char) ? char : [char];
   const dMin = durMin || 3.5, dRange = (durMax || 7) - dMin;
+  const sMin = sizeMin || 6, sRange = (sizeMax || 13) - sMin;
   for (let i = 0; i < n; i++) {
     const f = document.createElement('span');
     f.textContent = chars[Math.floor(Math.random()*chars.length)];
     if (color) f.style.color = color;
     if (opacity != null) f.style.opacity = opacity;
     f.style.left = (Math.random()*100) + '%';
-    f.style.fontSize = (6 + Math.random()*7) + 'px';
+    f.style.fontSize = (sMin + Math.random()*sRange) + 'px';
     f.style.animationDuration = (dMin + Math.random()*dRange) + 's';
     f.style.animationDelay = (-Math.random()*dRange) + 's';
     el.appendChild(f);
@@ -3634,7 +3642,7 @@ function applyFestiveBranding() {
     const occ = getActiveOccasion();
     const root = document.documentElement;
     const lbl = document.getElementById('projSaveLabel');
-    const dec = document.getElementById('headerSnow');
+    const dec = document.getElementById('pageDecor');
     root.classList.toggle('occasion', !!occ);
     if (occ) {
       root.setAttribute('data-occasion', occ.id);
@@ -3642,7 +3650,8 @@ function applyFestiveBranding() {
       root.style.setProperty('--occ-c2', (occ.glow && occ.glow[1]) || 'transparent');
       if (lbl) lbl.textContent = (occ.saveEmoji || '💚') + ' On track to save:';
       if (dec) {
-        if (occ.decor) _seedDecor(dec, occ.decor.count, occ.decor.char, occ.decor.color, occ.decor.opacity, 11, 20); // slow, gentle drift in the logged-in header
+        // Drift across the whole page: more pieces, bigger (16–34px), slow & gentle (11–20s).
+        if (occ.decor) _seedDecor(dec, (occ.decor.count||12) + 10, occ.decor.char, occ.decor.color, occ.decor.opacity, 11, 20, 16, 34);
         else dec.innerHTML = '';
       }
     } else {

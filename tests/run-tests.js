@@ -6678,10 +6678,16 @@ await check('December decoration is an Aussie summer mix, not snow (and _seedDec
   const el = ctx.document.createElement('div');
   ctx._seedDecor(el, 8, ['🌞','🦘','⭐'], null, 0.8);
   assertEqual(el.childElementCount, 8, 'eight drifting pieces are created from the mix');
-  // The logged-in header uses a slow, gentle drift (long animation duration).
+  // The decoration drifts across the WHOLE page (a fixed full-viewport layer), slowly, bigger.
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
-  assertTrue(/_seedDecor\(dec,[^;]*occ\.decor\.opacity, 11, 20\)/.test(html),
-    'the header decoration must drift slowly (11–20s duration), not at the default speed');
+  assertTrue(html.includes('page-decor') && html.includes('id="pageDecor"'), 'a full-page decoration layer must exist');
+  assertTrue(/\.page-decor\{[^}]*position:fixed[^}]*pointer-events:none/.test(html), 'the full-page layer is fixed and lets taps pass through');
+  assertTrue(/_seedDecor\(dec,[^;]*occ\.decor\.opacity, 11, 20, 16, 34\)/.test(html),
+    'the drift must be slow (11–20s) and bigger (16–34px), seeded into the full-page layer');
+  // _seedDecor honours the size range.
+  const el2 = ctx.document.createElement('div');
+  ctx._seedDecor(el2, 5, '⭐', null, 0.8, 11, 20, 16, 34);
+  assertEqual(el2.childElementCount, 5, 'the page layer seeds its drifting pieces');
 });
 
 await check('ANZAC Day is themed solemnly — no falling decoration, respectful quote', () => {
