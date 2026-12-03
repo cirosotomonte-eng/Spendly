@@ -6667,6 +6667,19 @@ await check('occasions: special dates resolve to the right theme and ordinary da
   assertEqual(plain, null, 'an ordinary day has NO occasion, so the app stays in its normal look');
 });
 
+await check('December decoration is an Aussie summer mix, not snow (and _seedDecor supports a mix)', () => {
+  const xmas = ctx.getActiveOccasion(new Date(2026, 11, 10));
+  assertTrue(xmas && xmas.decor && Array.isArray(xmas.decor.char), 'the December decoration is a mix of glyphs, not a single snowflake');
+  assertTrue(!xmas.decor.char.includes('❄'), 'no snowflakes in the header — it is summer here');
+  assertTrue(xmas.decor.char.includes('🦘') && xmas.decor.char.includes('🏖️'), 'the mix includes Aussie-summer icons (roo, beach)');
+  // A summery quote is in the rotation.
+  assertTrue(xmas.quotes.some(q => /prawns|sunny|summer|😎/i.test(q)), 'a summery Christmas quote is in the rotation');
+  // _seedDecor must render from an array of glyphs without error.
+  const el = ctx.document.createElement('div');
+  ctx._seedDecor(el, 8, ['🌞','🦘','⭐'], null, 0.8);
+  assertEqual(el.childElementCount, 8, 'eight drifting pieces are created from the mix');
+});
+
 await check('ANZAC Day is themed solemnly — no falling decoration, respectful quote', () => {
   const anzac = ctx.getActiveOccasion(new Date(2026, 3, 25)); // 25 Apr
   assertEqual(anzac && anzac.id, 'anzac', '25 Apr is ANZAC Day');
