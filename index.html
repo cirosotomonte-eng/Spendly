@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.141.0';
-const BUILD_TIME = '03 Dec 2026 9:09 PM AEDT';
+const APP_VERSION = '2.142.0';
+const BUILD_TIME = '03 Dec 2026 9:15 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -3500,6 +3500,13 @@ function easterSunday(year) {
 }
 // Lunar New Year day (lookup — the lunar calendar can't be derived with a simple formula).
 const LUNAR_NEW_YEAR = { 2026:'2-17', 2027:'2-6', 2028:'1-26', 2029:'2-13', 2030:'2-3', 2031:'1-23', 2032:'2-11', 2033:'1-31', 2034:'2-19', 2035:'2-8' };
+// The date of the Nth given weekday (0=Sun…6=Sat) in a month — for Mother's/Father's Day
+// and Melbourne Cup, which fall on a weekday-of-month rather than a fixed date.
+function nthWeekday(year, month0, weekday, n) {
+  const first = new Date(year, month0, 1);
+  const offset = (weekday - first.getDay() + 7) % 7;
+  return new Date(year, month0, 1 + offset + (n-1)*7);
+}
 
 // Returns the themed occasion active on `d` (default today), or null for an ordinary day.
 // Each occasion drives the header glow, the drifting decoration, the greeting emoji,
@@ -3514,6 +3521,15 @@ function getActiveOccasion(d) {
     const XMAS_GLOW = ['rgba(227,52,47,0.20)', 'rgba(46,204,113,0.18)'];
     const SNOW = { char:'❄', color:'#ffffff', count:14, opacity:0.5 };
     const within = (a, b) => d >= a && d <= b;
+    const isNth = (date) => date.getMonth()+1 === mo && date.getDate() === day;
+
+    // ── Birthdays (checked first so they take precedence, e.g. over an overlapping Easter) ──
+    if (md === '4-8') return { id:'birthday-cs', emoji:'🎂', saveEmoji:'🎂', tone:'fun',
+      glow:['rgba(255,122,182,0.18)','rgba(120,170,255,0.16)'], decor:{char:'🎈',count:10,opacity:0.85},
+      quotes:["Happy birthday! 🎂", "It's your day — treat yourself 🎉", "Another year wiser (and richer) 🎈"] };
+    if (md === '11-28') return { id:'birthday-drew', emoji:'🎂', saveEmoji:'🎂', tone:'fun',
+      glow:['rgba(120,170,255,0.18)','rgba(255,122,182,0.16)'], decor:{char:'🎈',count:10,opacity:0.85},
+      quotes:["Happy birthday, Drew! 🎂", "It's Drew's big day 🎈", "Celebrate Drew today 🎉"] };
 
     // ── Single-day / specific occasions (checked before the December season) ──
     // New Year's Eve & Day
@@ -3546,10 +3562,22 @@ function getActiveOccasion(d) {
     if (within(gf, em)) return { id:'easter', emoji:'🐣', saveEmoji:'🐣', tone:'fun',
       glow:['rgba(120,210,160,0.16)','rgba(255,170,200,0.16)'], decor:{char:'🌸',color:'#ffb3d1',count:10,opacity:0.7},
       quotes:["Hoppy Easter 🐰", "Happy Easter 🐣", "Eggs-cellent savings this cycle 🥚"] };
+    // Mother's Day — 2nd Sunday of May
+    if (isNth(nthWeekday(y, 4, 0, 2))) return { id:'mothersday', emoji:'💐', saveEmoji:'💐', tone:'fun',
+      glow:['rgba(255,150,190,0.16)','rgba(255,200,120,0.14)'], decor:{char:'🌸',color:'#ffb3d1',count:9,opacity:0.7},
+      quotes:["Happy Mother's Day 💐", "Celebrate Mum today 💐", "A little something for Mum — within budget 🌷"] };
+    // Father's Day (AU) — 1st Sunday of September
+    if (isNth(nthWeekday(y, 8, 0, 1))) return { id:'fathersday', emoji:'👔', saveEmoji:'👔', tone:'fun',
+      glow:['rgba(90,150,240,0.16)','rgba(120,200,160,0.14)'], decor:{char:'✨',color:'#8ab6ff',count:8,opacity:0.7},
+      quotes:["Happy Father's Day 👔", "Celebrate Dad today 🎉", "Spoil Dad — within reason 🍺"] };
     // Halloween
     if (md === '10-31') return { id:'halloween', emoji:'🎃', saveEmoji:'🎃', tone:'fun',
       glow:['rgba(255,130,20,0.18)','rgba(120,40,170,0.18)'], decor:{char:'🦇',color:'#222',count:8,opacity:0.8},
       quotes:["Spooky savings 👻", "Happy Halloween 🎃", "Treat your budget kindly 🍬"] };
+    // Melbourne Cup — 1st Tuesday of November
+    if (isNth(nthWeekday(y, 10, 2, 1))) return { id:'melbournecup', emoji:'🏇', saveEmoji:'🏇', tone:'fun',
+      glow:['rgba(0,132,61,0.14)','rgba(255,205,0,0.16)'], decor:{char:'✨',color:'#ffd200',count:8,opacity:0.7},
+      quotes:["The race that stops a nation 🏇", "Melbourne Cup day 🐎", "A flutter? Keep it within budget 🎟️"] };
     // Christmas Day & Boxing Day (override the December season)
     if (md === '12-25') return { id:'christmas-day', emoji:'🎄', saveEmoji:'🎄', tone:'festive',
       glow:XMAS_GLOW, decor:SNOW, quotes:["Merry Christmas! 🎄", "Season's greetings 🎅", "Enjoy the day 🎁"] };

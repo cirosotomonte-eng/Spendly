@@ -6676,6 +6676,28 @@ await check('ANZAC Day is themed solemnly — no falling decoration, respectful 
   assertTrue(!anzac.saveEmoji, 'the save strip is not given a celebratory emoji on ANZAC Day');
 });
 
+await check('birthdays + weekday-based occasions resolve correctly (and birthdays win over an overlapping Easter)', () => {
+  // Fixed birthdays
+  assertEqual((ctx.getActiveOccasion(new Date(2026,3,8))||{}).id, 'birthday-cs', '8 Apr is the CS birthday');
+  const drew = ctx.getActiveOccasion(new Date(2026,10,28)) || {};
+  assertEqual(drew.id, 'birthday-drew', '28 Nov is Drew\'s birthday');
+  assertTrue(drew.quotes.some(q => /Drew/.test(q)), "Drew's birthday quote names Drew (the app greets CS, so the quote carries the name)");
+  // Precedence: in 2023, 8 Apr falls inside the Easter window (Good Friday 7 Apr) — the birthday must win.
+  assertEqual((ctx.getActiveOccasion(new Date(2023,3,8))||{}).id, 'birthday-cs', 'a birthday takes precedence over an overlapping Easter');
+  // Weekday-of-month occasions, computed per year.
+  const mum = ctx.nthWeekday(2026,4,0,2); // 2nd Sunday of May 2026
+  assertEqual(mum.getDay(), 0, "Mother's Day lands on a Sunday");
+  assertEqual((ctx.getActiveOccasion(mum)||{}).id, 'mothersday', "2nd Sunday of May is Mother's Day");
+  const dad = ctx.nthWeekday(2026,8,0,1); // 1st Sunday of Sep 2026
+  assertEqual((ctx.getActiveOccasion(dad)||{}).id, 'fathersday', "1st Sunday of Sep is Father's Day");
+  const cup = ctx.nthWeekday(2026,10,2,1); // 1st Tuesday of Nov 2026
+  assertEqual(cup.getDay(), 2, 'Melbourne Cup lands on a Tuesday');
+  assertEqual((ctx.getActiveOccasion(cup)||{}).id, 'melbournecup', '1st Tuesday of Nov is Melbourne Cup');
+  // Single-day: the day after Melbourne Cup is back to normal.
+  const dayAfterCup = new Date(cup.getFullYear(), cup.getMonth(), cup.getDate()+1);
+  assertEqual(ctx.getActiveOccasion(dayAfterCup), null, 'the day after Melbourne Cup has no occasion');
+});
+
 await check('Easter window tracks the moving date (computed, not hardcoded)', () => {
   // Easter Sunday 2026 is 5 Apr → Good Friday 3 Apr, Easter Monday 6 Apr.
   assertEqual((ctx.getActiveOccasion(new Date(2026,3,3))||{}).id, 'easter', 'Good Friday 2026 (3 Apr) is in the Easter window');
