@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.148.0';
-const BUILD_TIME = '03 Dec 2026 10:06 PM AEDT';
+const APP_VERSION = '2.149.0';
+const BUILD_TIME = '04 Dec 2026 4:33 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -5580,7 +5580,8 @@ function renderFutureCycle(el) {
 // ── Expenses tab ──────────────────────────────────────────────────────────────
 let expenseSearchQuery = '';
 let _budgetExpandedCats = new Set(); // category IDs with accordion open
-let _expPaymentFilter = new Set(); // empty = show all
+let _expPaymentFilter = new Set(); // empty = show all (holds 0 or 1 key — driven by the payment dropdown)
+let _expCatFilter = ''; // '' = all categories; otherwise a category id (driven by the category dropdown)
 let _searchDebounce = null;
 function debounceSearch(val) {
   expenseSearchQuery = val;
@@ -6198,55 +6199,77 @@ function confirmRecurringBulkEdit() {
   showToast('✅ Updated ' + changed + ' recurring rule' + (changed!==1?'s':''), 2500);
 }
 
+// Two dropdowns: filter the expense log by form of payment and by category.
 function renderPaymentFilterBar() {
   const el = document.getElementById('expPaymentFilter');
   if (!el) return;
-  const methods = [
-    { key: 'cc',    icon: '💳', label: 'CC' },
-    { key: 'cash',  icon: '💵', label: 'Cash' },
-    { key: 'bank',  icon: '🏦', label: 'Bank' },
-    { key: 'other', icon: '💸', label: 'Other' },
-  ];
-  const hasFilter = _expPaymentFilter.size > 0;
-  let html = '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">';
-  // "All" pill
-  html += '<button type="button" onclick="clearPaymentFilter()" style="padding:5px 12px;border-radius:100px;border:1.5px solid ' + (!hasFilter?'var(--accent)':'var(--border)') + ';background:' + (!hasFilter?'var(--accent-dim)':'var(--surface2)') + ';color:' + (!hasFilter?'var(--accent)':'var(--muted)') + ';font-size:12px;font-weight:' + (!hasFilter?'700':'500') + ';font-family:var(--font);cursor:pointer;-webkit-tap-highlight-color:transparent">All</button>';
-  methods.forEach(m => {
-    const active = _expPaymentFilter.has(m.key);
-    html += '<button type="button" onclick="togglePaymentFilter(\'' + m.key + '\')" style="padding:5px 12px;border-radius:100px;border:1.5px solid ' + (active?'var(--accent)':'var(--border)') + ';background:' + (active?'var(--accent-dim)':'var(--surface2)') + ';color:' + (active?'var(--accent)':'var(--muted)') + ';font-size:12px;font-weight:' + (active?'700':'500') + ';font-family:var(--font);cursor:pointer;-webkit-tap-highlight-color:transparent">' + m.icon + ' ' + m.label + '</button>';
-  });
+  const payVal = _expPaymentFilter.size > 0 ? [..._expPaymentFilter][0] : '';
   const _cards = (state.accounts||[]).filter(a => a.type === 'credit');
+  const _selStyle = (active) => 'flex:1;min-width:0;background:var(--surface);color:var(--text);border:1.5px solid ' + (active?'var(--accent)':'var(--border)') + ';border-radius:10px;padding:0 10px;height:38px;font-size:14px;font-weight:' + (active?'600':'500') + ';font-family:var(--font);cursor:pointer;-webkit-tap-highlight-color:transparent';
+
+  // Payment dropdown
+  let payOpts = '<option value="">💳 All payments</option>' +
+    '<option value="cc"' + (payVal==='cc'?' selected':'') + '>💳 Credit cards</option>' +
+    '<option value="cash"' + (payVal==='cash'?' selected':'') + '>💵 Cash</option>' +
+    '<option value="bank"' + (payVal==='bank'?' selected':'') + '>🏦 Bank</option>' +
+    '<option value="other"' + (payVal==='other'?' selected':'') + '>💸 Other</option>';
   if (_cards.length > 1) {
+    payOpts += '<optgroup label="Cards">';
     _cards.forEach(c => {
       const key = 'card:' + c.id;
-      const active = _expPaymentFilter.has(key);
-      html += '<button type="button" onclick="togglePaymentFilter(\'' + key + '\')" style="padding:5px 12px;border-radius:100px;border:1.5px solid ' + (active?'var(--accent)':'var(--border)') + ';background:' + (active?'var(--accent-dim)':'var(--surface2)') + ';color:' + (active?'var(--accent)':'var(--muted)') + ';font-size:12px;font-weight:' + (active?'700':'500') + ';font-family:var(--font);cursor:pointer;-webkit-tap-highlight-color:transparent">\ud83d\udcb3 ' + c.name + '</button>';
+      payOpts += '<option value="' + key + '"' + (payVal===key?' selected':'') + '>💳 ' + (c.name||'Card').replace(/</g,'&lt;') + '</option>';
     });
+    payOpts += '</optgroup>';
   }
-  html += '</div>';
-  el.innerHTML = html;
+
+  // Category dropdown
+  let catOpts = '<option value="">🗂️ All categories</option>';
+  (state.categories||[]).forEach(c => {
+    catOpts += '<option value="' + c.id + '"' + (_expCatFilter===c.id?' selected':'') + '>' + (c.icon||'•') + ' ' + (c.name||'').replace(/</g,'&lt;') + '</option>';
+  });
+
+  el.innerHTML = '<div style="display:flex;gap:8px;align-items:center">' +
+    '<select id="expPayFilterSelect" aria-label="Filter by form of payment" onchange="onExpPayFilterChange(this.value)" style="' + _selStyle(!!payVal) + '">' + payOpts + '</select>' +
+    '<select id="expCatFilterSelect" aria-label="Filter by category" onchange="onExpCatFilterChange(this.value)" style="' + _selStyle(!!_expCatFilter) + '">' + catOpts + '</select>' +
+  '</div>';
 }
 
-function togglePaymentFilter(method) {
-  if (_expPaymentFilter.has(method)) {
-    _expPaymentFilter.delete(method);
-  } else {
-    _expPaymentFilter.add(method);
-  }
-  renderPaymentFilterBar();
+// Re-run the results and hide the "coming up" section while any filter is active.
+function _afterExpFilterChange() {
+  renderPaymentFilterBar(); // refresh the active-border styling
   const resultsEl = document.getElementById('expenseResults');
   if (resultsEl) renderExpenseResults(resultsEl);
-  // Hide recurring collapsible when filtering
   const rec = document.getElementById('recurringCollapsible');
-  if (rec) { if (_expPaymentFilter.size > 0) rec.style.display = 'none'; else renderRecurringSection(); }
+  const anyFilter = _expPaymentFilter.size > 0 || !!_expCatFilter;
+  if (rec) { if (anyFilter) rec.style.display = 'none'; else renderRecurringSection(); }
 }
 
+// Current expense-log filter state (payment key + category id). Exposed for tests.
+function _expActiveFilters() {
+  return { pay: [..._expPaymentFilter], cat: _expCatFilter };
+}
+
+function onExpPayFilterChange(val) {
+  _expPaymentFilter.clear();
+  if (val) _expPaymentFilter.add(val);
+  _afterExpFilterChange();
+}
+
+function onExpCatFilterChange(val) {
+  _expCatFilter = val || '';
+  _afterExpFilterChange();
+}
+
+// Kept for backward compatibility (no longer driven from the UI).
+function togglePaymentFilter(method) {
+  if (_expPaymentFilter.has(method)) _expPaymentFilter.delete(method);
+  else { _expPaymentFilter.clear(); _expPaymentFilter.add(method); }
+  _afterExpFilterChange();
+}
 function clearPaymentFilter() {
   _expPaymentFilter.clear();
-  renderPaymentFilterBar();
-  const resultsEl = document.getElementById('expenseResults');
-  if (resultsEl) renderExpenseResults(resultsEl);
-  renderRecurringSection();
+  _expCatFilter = '';
+  _afterExpFilterChange();
 }
 
 function openAddRecurringInline() {
@@ -6318,23 +6341,29 @@ function renderExpenseResults(resultsEl) {
     });
   }
 
-  // Filter upcoming when searching (payment filter doesn't apply to upcoming — they haven't fired yet)
+  // Apply category filter (from the category dropdown)
+  if (_expCatFilter) {
+    expenses = expenses.filter(e => e.categoryId === _expCatFilter);
+  }
+
+  // Filter upcoming when searching (payment filter doesn't apply to upcoming — they haven't fired yet;
+  // a category filter does, since upcoming items carry a category).
   const upcomingFiltered = query ? allUpcoming.filter(e => {
     const cat = catById(e.categoryId);
     const textMatch = (cat ? cat.name.toLowerCase() : '').includes(query) || (e.name||'').toLowerCase().includes(query);
-    if (textMatch) return true;
-    if (_isNumericQuery) {
+    if (textMatch && (!_expCatFilter || e.categoryId === _expCatFilter)) return true;
+    if (_isNumericQuery && (!_expCatFilter || e.categoryId === _expCatFilter)) {
       const amtStr = (e.amount != null ? e.amount : 0).toFixed(2);
       if (amtStr.includes(_qNum)) return true;
       if (Math.abs((e.amount||0) - parseFloat(_qNum)) < 0.005) return true;
     }
     return false;
-  }) : (hasPaymentFilter ? [] : allUpcoming);
+  }) : (hasPaymentFilter ? [] : (_expCatFilter ? allUpcoming.filter(e => e.categoryId === _expCatFilter) : allUpcoming));
 
   // ── Upcoming recurring section handled by collapsible above search results ─
 
   if (expenses.length === 0) {
-    resultsEl.innerHTML = (query || hasPaymentFilter)
+    resultsEl.innerHTML = (query || hasPaymentFilter || _expCatFilter)
       ? '<div class="empty"><div class="empty-icon">\ud83d\udd0d</div><div class="empty-text">No results</div><div class="empty-sub">No expenses match the current filter</div></div>'
       : '<div class="empty"><div class="empty-icon">\ud83d\udcb8</div><div class="empty-text">No expenses yet</div><div class="empty-sub">Tap + to add your first transaction</div></div>';
     return;
@@ -6345,7 +6374,7 @@ function renderExpenseResults(resultsEl) {
 
   let html = '';
 
-  if (query || hasPaymentFilter) {
+  if (query || hasPaymentFilter || _expCatFilter) {
     // When filtering by payment method, show gross transaction amounts (for CC reconciliation)
     // not budget-adjusted amounts (which would be $0 for goal-covered expenses)
     const loggedTotal = hasPaymentFilter
@@ -6354,9 +6383,16 @@ function renderExpenseResults(resultsEl) {
     const upcomingMatchTotal = upcomingFiltered.reduce((s,e) => s + e.amount, 0);
     const grandTotal = loggedTotal + upcomingMatchTotal;
     const totalCount = expenses.length + upcomingFiltered.length;
-    const filterDesc = hasPaymentFilter
-      ? [..._expPaymentFilter].map(k => EXP_PAYMENT_METHODS[k]?.icon + ' ' + EXP_PAYMENT_METHODS[k]?.label).join(', ')
+    // Describe the active filters (payment method/card + category) for the results summary.
+    const _payDesc = hasPaymentFilter
+      ? [..._expPaymentFilter].map(k => {
+          if (k.indexOf('card:') === 0) { const a = accountById(k.slice(5)); return '💳 ' + (a ? a.name : 'Card'); }
+          return EXP_PAYMENT_METHODS[k] ? (EXP_PAYMENT_METHODS[k].icon + ' ' + EXP_PAYMENT_METHODS[k].label) : k;
+        }).join(', ')
       : null;
+    const _catObj = _expCatFilter ? catById(_expCatFilter) : null;
+    const _catDesc = _catObj ? ((_catObj.icon || '') + ' ' + _catObj.name) : null;
+    const filterDesc = [_payDesc, _catDesc].filter(Boolean).join(' · ') || null;
     html += '<div style="background:var(--surface);border-radius:var(--r);padding:11px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">' +
       '<div>' +
         '<div style="font-size:12px;color:var(--muted)">' + totalCount + ' result' + (totalCount !== 1 ? 's' : '') +

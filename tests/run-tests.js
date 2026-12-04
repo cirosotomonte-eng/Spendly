@@ -6742,6 +6742,28 @@ await check('Easter window tracks the moving date (computed, not hardcoded)', ()
   assertEqual(ctx.getActiveOccasion(new Date(2026,3,10)), null, 'a week after Easter is back to normal');
 });
 
+await check('expenses tab: payment & category dropdowns drive single-select filters', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  // The two dropdowns and their handlers exist.
+  assertTrue(html.includes('id="expPayFilterSelect"') && html.includes('onExpPayFilterChange'), 'the payment dropdown is present');
+  assertTrue(html.includes('id="expCatFilterSelect"') && html.includes('onExpCatFilterChange'), 'the category dropdown is present');
+  // The category filter is actually applied to the results.
+  assertTrue(/if \(_expCatFilter\) \{\s*expenses = expenses\.filter\(e => e\.categoryId === _expCatFilter\)/.test(html),
+    'the category dropdown filters the expense results by categoryId');
+  // Behaviour: each dropdown is single-select and replaces (never accumulates).
+  ctx.onExpPayFilterChange('cc');
+  assertEqual(ctx._expActiveFilters().pay.join(','), 'cc', 'picking a payment selects exactly that one');
+  ctx.onExpPayFilterChange('bank');
+  assertEqual(ctx._expActiveFilters().pay.join(','), 'bank', 'switching payment replaces the previous choice, not adds to it');
+  ctx.onExpCatFilterChange('cat_x');
+  assertEqual(ctx._expActiveFilters().cat, 'cat_x', 'the category dropdown sets the category filter');
+  assertEqual(ctx._expActiveFilters().pay.join(','), 'bank', 'the two dropdowns are independent');
+  ctx.onExpPayFilterChange('');
+  assertEqual(ctx._expActiveFilters().pay.length, 0, 'choosing "All payments" clears the payment filter');
+  ctx.clearPaymentFilter();
+  assertTrue(ctx._expActiveFilters().pay.length === 0 && ctx._expActiveFilters().cat === '', 'clear resets both filters');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
