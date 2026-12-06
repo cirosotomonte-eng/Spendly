@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.150.0';
-const BUILD_TIME = '06 Dec 2026 12:57 PM AEDT';
+const APP_VERSION = '2.151.0';
+const BUILD_TIME = '07 Dec 2026 7:46 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -292,8 +292,12 @@ async function applyUpdate() {
   /* Centred card-style modals. This class was used by several modals but never
      defined, so they rendered unstyled and flush against the left edge — the
      overlay is a flex container and nothing centred or inset them. */
-  .modal-sheet { background: var(--surface); border-radius: 18px; padding: 20px; box-sizing: border-box;
-    width: calc(100% - 32px); max-width: 420px; margin: 0 auto; }
+  .modal-sheet { background: var(--surface); border-radius: 18px; padding: 22px; box-sizing: border-box;
+    width: calc(100% - 32px); max-width: 420px; margin: 0 auto; max-height: 88vh; overflow-y: auto;
+    -webkit-overflow-scrolling: touch; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+  /* Card-style modals sit in the MIDDLE of the screen, not pinned to the bottom like the
+     slide-up bottom sheets (.modal). The overlay defaults to flex-end for bottom sheets. */
+  .modal-overlay:has(.modal-sheet) { align-items: center; }
   .modal-handle-bar { padding: 14px 20px 0; flex-shrink: 0; cursor: grab; touch-action: none; background: var(--surface); border-radius: 24px 24px 0 0; }
   .modal-handle { width: 36px; height: 4px; background: var(--border); border-radius: 100px; margin: 0 auto 14px; }
   .modal-header { padding: 0 20px 4px; flex-shrink: 0; background: var(--surface); }
@@ -583,6 +587,9 @@ async function applyUpdate() {
   .page-decor{display:none;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
   html.occasion #app{position:relative;z-index:1}
   html.occasion .page-decor{display:block}
+  /* Hide the fixed decoration whenever a modal is open: a modal's backdrop-filter blur
+     over a position:fixed layer renders an opaque black box on iOS Safari. */
+  html.occasion:has(.modal-overlay.open) .page-decor{display:none}
   .page-decor span{position:absolute;top:-30px;animation:snowFall linear infinite}
 </style>
 <script>try{document.documentElement.classList.toggle('festive', new Date().getMonth()===11);}catch(e){}</script>

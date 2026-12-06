@@ -1909,8 +1909,16 @@ await check('a credit card whose statement has NOT closed yet does not gate savi
   // not lock savings or block distributing surplus; only a CLOSED statement does.
   ctx.state = buildMockState();          // cycleDay 18 → current cycle ends on the 17th (next month)
   ctx._salaryCycleOffset = 0;
-  ctx.state.accounts.push({ id: 'ccOpen',   name: 'Amex', type: 'credit', statementDay: 7 });   // closes 7th → current statement still open mid-cycle
-  ctx.state.accounts.push({ id: 'ccClosed', name: 'ANZ',  type: 'credit', statementDay: 25 });  // closes 25th → already closed
+  // Pick statement days RELATIVE TO TODAY so the premise (one open, one closed statement)
+  // holds on any calendar date — hardcoding day 7 broke whenever today happened to be the 7th.
+  const _baseAccts1 = ctx.state.accounts.slice();
+  const _probe1 = (d) => { ctx.state.accounts = _baseAccts1.concat([{ id:'probe', name:'P', type:'credit', statementDay:d }]); return ctx._ccStatementPayable('probe', 0); };
+  let _openDay = null, _closedDay = null;
+  for (let d = 1; d <= 28; d++) { const payable = _probe1(d); if (!payable && _openDay === null) _openDay = d; if (payable && _closedDay === null) _closedDay = d; }
+  ctx.state.accounts = _baseAccts1.slice();
+  assertTrue(_openDay !== null && _closedDay !== null, 'there is both an open and a closed statement day for today');
+  ctx.state.accounts.push({ id: 'ccOpen',   name: 'Amex', type: 'credit', statementDay: _openDay });   // statement still open
+  ctx.state.accounts.push({ id: 'ccClosed', name: 'ANZ',  type: 'credit', statementDay: _closedDay });  // statement already closed
   assertEqual(ctx._ccStatementPayable('ccOpen', 0), false, 'a statement that has not closed yet is not payable');
   assertEqual(ctx._ccStatementPayable('ccClosed', 0), true, 'a statement that has closed is payable');
   // Give each a real owed balance in its own window
@@ -1933,8 +1941,15 @@ await check('computeCycleSurplus() excludes an open (not-yet-closed) statement f
   // dragged negative by a bill that hasn't been issued. A closed card still counts.
   ctx.state = buildMockState();
   ctx._salaryCycleOffset = 0;
-  ctx.state.accounts.push({ id: 'csOpen',   name: 'Amex', type: 'credit', statementDay: 7 });
-  ctx.state.accounts.push({ id: 'csClosed', name: 'ANZ',  type: 'credit', statementDay: 25 });
+  // Date-independent statement days (see the note in the previous test).
+  const _baseAccts2 = ctx.state.accounts.slice();
+  const _probe2 = (d) => { ctx.state.accounts = _baseAccts2.concat([{ id:'probe', name:'P', type:'credit', statementDay:d }]); return ctx._ccStatementPayable('probe', 0); };
+  let _openDay2 = null, _closedDay2 = null;
+  for (let d = 1; d <= 28; d++) { const payable = _probe2(d); if (!payable && _openDay2 === null) _openDay2 = d; if (payable && _closedDay2 === null) _closedDay2 = d; }
+  ctx.state.accounts = _baseAccts2.slice();
+  assertTrue(_openDay2 !== null && _closedDay2 !== null, 'there is both an open and a closed statement day for today');
+  ctx.state.accounts.push({ id: 'csOpen',   name: 'Amex', type: 'credit', statementDay: _openDay2 });
+  ctx.state.accounts.push({ id: 'csClosed', name: 'ANZ',  type: 'credit', statementDay: _closedDay2 });
   const wOpen = ctx.getCardPayWindow('csOpen', 0);
   const wClosed = ctx.getCardPayWindow('csClosed', 0);
   ctx.state.expenses.push({ id: 'csE1', date: ctx.dateToStr(wOpen.winStart),   amount: 4000, categoryId: 'cat1', paymentAccountId: 'csOpen' });
@@ -6766,6 +6781,20 @@ await check('expenses tab: payment & category dropdowns drive single-select filt
   assertEqual(ctx._expActiveFilters().pay.length, 0, 'choosing "All payments" clears the payment filter');
   ctx.clearPaymentFilter();
   assertTrue(ctx._expActiveFilters().pay.length === 0 && ctx._expActiveFilters().cat === '', 'clear resets both filters');
+});
+
+await check('modals: card-style sheets are centered and scroll; decoration hides under any open modal', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  // Card-style modals sit in the middle (not pinned to the bottom like slide-up sheets).
+  assertTrue(/\.modal-overlay:has\(\.modal-sheet\)\s*\{\s*align-items:\s*center/.test(html),
+    'card-style (.modal-sheet) modals must be vertically centered');
+  // And they cap their height + scroll so long text always fits.
+  assertTrue(/\.modal-sheet\s*\{[^}]*max-height:\s*88vh[^}]*overflow-y:\s*auto/.test(html),
+    'the .modal-sheet must cap its height and scroll so content never overflows');
+  // Black-overlay fix: the fixed decoration is hidden whenever a modal is open (its
+  // backdrop-filter over a fixed layer renders a black box on iOS).
+  assertTrue(/html\.occasion:has\(\.modal-overlay\.open\) \.page-decor\{display:none\}/.test(html),
+    'the page decoration must hide while a modal is open, to avoid the iOS black-box overlay');
 });
 
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
