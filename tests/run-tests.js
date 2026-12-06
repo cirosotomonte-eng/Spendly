@@ -6797,6 +6797,32 @@ await check('modals: card-style sheets are centered and scroll; decoration hides
     'the page decoration must hide while a modal is open, to avoid the iOS black-box overlay');
 });
 
+await check('home offset component shows the real-offset line (true offset + pending card charges)', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  assertTrue(html.includes('fmt0(offsetBal + _pcT)'), 'the home offset card adds pending card charges to the true offset');
+  assertTrue(html.includes('Real offset ~<b'), 'the home offset card renders a "Real offset" line');
+  assertTrue(html.includes('getPendingCardGoalDebits().total') , 'the real-offset figure uses the pending card charges');
+});
+
+await check('savings celebration: detects a fully-funded cycle and is wired to fire on app open', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  // allFunded + saved amount are detected from paid pending savings.
+  ctx.state = buildMockState();
+  ctx.state.accounts.push({ id: 'salC', name: 'Salary', type: 'transaction', isSalaryAccount: true });
+  const sce = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
+  ctx.state.pendingPayments = [
+    { id: 'pp1', salaryAccountId: 'salC', goalId: 'g', originalAmount: 200, amount: 200, dueDate: sce, status: 'paid', paidAmount: 200 },
+  ];
+  const prog = ctx.getCycleSavingsProgress('salC', 0);
+  assertTrue(prog.allFunded === true && prog.saved === 200, 'a cycle with every pending saving paid reads as fully funded, with the saved amount');
+  assertEqual(prog.pct, 100, 'saving the full plan reads as 100% — so it earns the confetti tier, not the quiet one');
+  // The on-open safety net exists, is guarded once per cycle, and is wired into app open + resume.
+  assertTrue(typeof ctx.maybeCelebrateAllSalary === 'function', 'maybeCelebrateAllSalary() exists');
+  assertTrue(/function showApp\(\)[\s\S]*?maybeCelebrateAllSalary\(\)/.test(html), 'the celebration check runs on app open');
+  assertTrue(/renderContent\(\);\s*setTimeout\(\(\) => \{ try \{ maybeCelebrateAllSalary\(\)/.test(html), 'it also runs after the app-open/day-change recurring apply');
+  assertTrue(/celebratedCycles\.includes\(prog\.cycleKey\)/.test(html), 'it is guarded to fire only once per cycle');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');

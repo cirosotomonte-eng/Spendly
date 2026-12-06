@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.151.0';
-const BUILD_TIME = '07 Dec 2026 7:46 AM AEDT';
+const APP_VERSION = '2.152.0';
+const BUILD_TIME = '07 Dec 2026 8:39 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -6987,6 +6987,15 @@ function renderDashboard() {
           '<div style="font-size:18px;font-weight:700;color:var(--accent)">$' + dailySaving.toFixed(2) + '</div>' +
         '</div>' +
       '</div>' +
+      // Real offset — what your actual bank offset should read until the card is paid
+      // (true offset + charges taken from goals but still sitting on the card). Mirrors
+      // the accounts-tab offset row. Only shown when there are pending card charges.
+      ((() => {
+        const _pcT = getPendingCardGoalDebits().total;
+        return _pcT > 0.01
+          ? '<div style="font-size:10px;color:var(--muted);margin-top:10px" title="Your real bank offset until the card is paid (true offset + charges still on the card)">Real offset ~<b style="color:var(--text)">' + fmt0(offsetBal + _pcT) + '</b> until the card is paid</div>'
+          : '';
+      })()) +
     '</div>';
   }
 
@@ -12541,6 +12550,9 @@ function deleteOffsetTx() {
 function showApp() {
   document.getElementById('app').style.visibility = 'visible';
   rebuildBottomNav();
+  // After the app has loaded and recurring items have applied, show the savings
+  // celebration if this cycle is fully funded and it hasn't been shown yet.
+  setTimeout(() => { try { maybeCelebrateAllSalary(); } catch (e) {} }, 1200);
 }
 // ── Mortgage interest log ─────────────────────────────────────────────────────
 let editingMortgageInterestId = null;
@@ -20403,6 +20415,16 @@ function maybeCelebrateSavings(salaryAccountId) {
   return true;
 }
 
+// App-open safety net: when you open the app and this cycle's savings are fully funded
+// but the celebration hasn't been shown yet, fire it now (with confetti + the amount) so
+// it appears on open — not only in the moment you pay the last saving. Guarded to once
+// per cycle, so it never replays.
+function maybeCelebrateAllSalary() {
+  (state.accounts || []).filter(a => a.isSalaryAccount).forEach(a => {
+    try { maybeCelebrateSavings(a.id); } catch (e) {}
+  });
+}
+
 function _celebrationTier(pct) {
   if (pct >= 100) return { key: 'full', title: 'Every goal funded! 🎉', msg: 'You put away everything you planned this cycle. That is the whole plan, done.', confetti: 90, color: '#34C759' };
   if (pct >= 80)  return { key: 'high', title: 'Nearly the whole plan! 🎉', msg: 'You funded most of what you set out to save this cycle — a strong result.', confetti: 60, color: '#34C759' };
@@ -24591,12 +24613,14 @@ document.addEventListener('visibilitychange', () => {
         applyRecurringExpenses(); applyRecurringSavings(); applyRecurringIncome(); applySuperContributions(); migrateOffsetToAccount(); backfillDepositCycleDates(); backfillRecurringSavingsGoalId();
         recordTodayOffsetSaving();
         renderContent();
+        setTimeout(() => { try { maybeCelebrateAllSalary(); } catch (e) {} }, 700);
       });
     } else {
       // Same day — just apply recurring on existing state (do NOT reload from cloud —
       // that would overwrite any unsaved in-memory changes)
       applyRecurringExpenses(); applyRecurringSavings(); applyRecurringIncome(); applySuperContributions(); migrateOffsetToAccount(); backfillDepositCycleDates(); backfillRecurringSavingsGoalId();
       renderContent();
+      setTimeout(() => { try { maybeCelebrateAllSalary(); } catch (e) {} }, 700);
     }
   }
 });
