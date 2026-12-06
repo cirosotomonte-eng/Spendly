@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.149.0';
-const BUILD_TIME = '04 Dec 2026 4:33 PM AEDT';
+const APP_VERSION = '2.150.0';
+const BUILD_TIME = '06 Dec 2026 12:57 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -580,10 +580,10 @@ async function applyUpdate() {
   .hd-snow span{position:absolute;top:-14px;opacity:.5;animation:snowFall linear infinite;will-change:transform}
   /* Full-page drifting decoration (any active occasion) — fixed over the whole viewport,
      BEHIND the content/cards (shows through the gaps), taps pass straight through. */
-  .page-decor{display:none;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
-  html.occasion #app{position:relative;z-index:0}
+  .page-decor{display:none;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  html.occasion #app{position:relative;z-index:1}
   html.occasion .page-decor{display:block}
-  .page-decor span{position:absolute;top:-30px;animation:snowFall linear infinite;will-change:transform}
+  .page-decor span{position:absolute;top:-30px;animation:snowFall linear infinite}
 </style>
 <script>try{document.documentElement.classList.toggle('festive', new Date().getMonth()===11);}catch(e){}</script>
 
@@ -910,9 +910,10 @@ async function applyUpdate() {
   </div>
 </div>
 
+<!-- Full-page occasion decoration — a body-level layer BEHIND #app (so it never sits on
+     top of content). Hidden until an occasion is active. -->
+<div class="page-decor" id="pageDecor" aria-hidden="true"></div>
 <div id="app">
-  <!-- Full-page occasion decoration (drifts across the whole screen, behind controls) -->
-  <div class="page-decor" id="pageDecor" aria-hidden="true"></div>
   <div class="header">
     <!-- Occasion header backdrop: theme-driven glow (clipped to the header) -->
     <div class="hd-festive" id="headerFestive" aria-hidden="true">
@@ -3600,12 +3601,12 @@ function getActiveOccasion(d) {
     if (md === '12-26') return { id:'boxingday', emoji:'🎁', saveEmoji:'🎁', tone:'festive',
       glow:XMAS_GLOW, decor:SNOW, quotes:["Boxing Day deals — spend wisely 🎁", "Happy Boxing Day 📦", "Bargains ahead — stick to the plan 🛍️"] };
     // ── December festive season (base, Dec 1–31) ──
-    if (mo === 12) return { id:'christmas', emoji:'🎄', saveEmoji:'🎄', tone:'festive',
-      glow:XMAS_GLOW, decor:SNOW, quotes:[
-        "’Tis the season to save 🎁", "Deck the halls, not the credit card 🎄",
-        "Merry (sunny) Christmas ☀️🎄", "’Tis the season — pass the prawns 🍤",
-        "Prawns on the barbie, savings in the bank 🦐", "Hot Christmas, cool savings 😎🎄",
-        "Give generously, budget cheerfully 🦘"] };
+    // The whole-of-December festive SEASON: keeps the 🎄 look and decoration, but is
+    // marked `seasonal` so the everyday rotating quotes still show — only the specific
+    // tracked days above (Christmas Day, Boxing Day, NYE, birthdays, ANZAC, …) replace
+    // the daily quote with a quote of their own.
+    if (mo === 12) return { id:'christmas', emoji:'🎄', saveEmoji:'🎄', tone:'festive', seasonal:true,
+      glow:XMAS_GLOW, decor:SNOW };
     return null;
   } catch (_) { return null; }
 }
@@ -4573,7 +4574,9 @@ function updateGreetingAndQuote() {
     const occ = getActiveOccasion();
     // Reset any tap affordance from a previous render (the element is reused).
     quoteEl.onclick = null; quoteEl.style.cursor = ''; quoteEl.style.textDecoration = '';
-    if (occ && occ.quotes && occ.quotes.length) {
+    // A specific tracked day shows its own quote; a season-long occasion (e.g. all of
+    // December) keeps the everyday rotating quote.
+    if (occ && occ.quotes && occ.quotes.length && !occ.seasonal) {
       const day = Math.floor(Date.now() / 86400000);
       quoteEl.textContent = occ.quotes[day % occ.quotes.length];
       // Tappable nudge (e.g. the New Year's resolution) \u2014 jump to the linked screen.

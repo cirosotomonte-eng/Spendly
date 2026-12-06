@@ -6672,8 +6672,10 @@ await check('December decoration is an Aussie summer mix, not snow (and _seedDec
   assertTrue(xmas && xmas.decor && Array.isArray(xmas.decor.char), 'the December decoration is a mix of glyphs, not a single snowflake');
   assertTrue(!xmas.decor.char.includes('❄'), 'no snowflakes in the header — it is summer here');
   assertTrue(xmas.decor.char.includes('🦘') && xmas.decor.char.includes('🏖️'), 'the mix includes Aussie-summer icons (roo, beach)');
-  // A summery quote is in the rotation.
-  assertTrue(xmas.quotes.some(q => /prawns|sunny|summer|😎/i.test(q)), 'a summery Christmas quote is in the rotation');
+  // The month-long season keeps the EVERYDAY quote (seasonal); only specific days carry their own.
+  assertTrue(xmas.seasonal === true && !xmas.quotes, 'the December season is seasonal and does not override the daily quote');
+  const xday = ctx.getActiveOccasion(new Date(2026,11,25));
+  assertTrue(xday.quotes && xday.quotes.some(q => /sunny|Merry/i.test(q)), 'Christmas Day itself still carries its own festive quote');
   // _seedDecor must render from an array of glyphs without error.
   const el = ctx.document.createElement('div');
   ctx._seedDecor(el, 8, ['🌞','🦘','⭐'], null, 0.8);
@@ -6682,8 +6684,10 @@ await check('December decoration is an Aussie summer mix, not snow (and _seedDec
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
   assertTrue(html.includes('page-decor') && html.includes('id="pageDecor"'), 'a full-page decoration layer must exist');
   assertTrue(/\.page-decor\{[^}]*position:fixed[^}]*pointer-events:none/.test(html), 'the full-page layer is fixed and lets taps pass through');
-  assertTrue(/\.page-decor\{[^}]*z-index:-1/.test(html) && /html\.occasion #app\{position:relative;z-index:0\}/.test(html),
-    'the decoration sits BEHIND the content (negative z-index, with #app as the stacking context above it)');
+  assertTrue(/\.page-decor\{[^}]*z-index:0/.test(html) && !/\.page-decor\{[^}]*z-index:-1/.test(html),
+    'the decoration uses a safe positive z-index (no negative-z fixed layer, which caused a black overlay on iOS)');
+  assertTrue(/html\.occasion #app\{position:relative;z-index:1\}/.test(html),
+    'the app is layered ABOVE the decoration so content occludes it without a negative-z trick');
   assertTrue(/_seedDecor\(dec,[^;]*occ\.decor\.opacity, 11, 20, 13, 26\)/.test(html),
     'the drift must be slow (11–20s) and modestly sized (13–26px), seeded into the full-page layer');
   // _seedDecor honours the size range.
