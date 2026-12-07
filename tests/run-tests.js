@@ -6695,20 +6695,20 @@ await check('December decoration is an Aussie summer mix, not snow (and _seedDec
   const el = ctx.document.createElement('div');
   ctx._seedDecor(el, 8, ['🌞','🦘','⭐'], null, 0.8);
   assertEqual(el.childElementCount, 8, 'eight drifting pieces are created from the mix');
-  // The decoration drifts across the WHOLE page (a fixed full-viewport layer), slowly, bigger.
+  // The festive drift lives in the HEADER zone (clipped) — NOT a full-viewport fixed
+  // layer, which triggered an opaque black-box overlay on iOS Safari. Seeded into
+  // #headerSnow, slow and modestly sized.
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
-  assertTrue(html.includes('page-decor') && html.includes('id="pageDecor"'), 'a full-page decoration layer must exist');
-  assertTrue(/\.page-decor\{[^}]*position:fixed[^}]*pointer-events:none/.test(html), 'the full-page layer is fixed and lets taps pass through');
-  assertTrue(/\.page-decor\{[^}]*z-index:0/.test(html) && !/\.page-decor\{[^}]*z-index:-1/.test(html),
-    'the decoration uses a safe positive z-index (no negative-z fixed layer, which caused a black overlay on iOS)');
-  assertTrue(/html\.occasion #app\{position:relative;z-index:1\}/.test(html),
-    'the app is layered ABOVE the decoration so content occludes it without a negative-z trick');
-  assertTrue(/_seedDecor\(dec,[^;]*occ\.decor\.opacity, 11, 20, 13, 26\)/.test(html),
-    'the drift must be slow (11–20s) and modestly sized (13–26px), seeded into the full-page layer');
+  assertTrue(!html.includes('class="page-decor"') && !html.includes('id="pageDecor"'),
+    'there is NO full-viewport fixed decoration layer (removed — it caused the iOS black overlay)');
+  assertTrue(html.includes('id="headerSnow"') && /\.hd-snow\{[^}]*overflow:hidden/.test(html),
+    'the festive drift is confined to the header zone (clipped)');
+  assertTrue(/_seedDecor\(dec,[^;]*occ\.decor\.opacity, 11, 20, 13, 24\)/.test(html),
+    'the header drift is slow (11–20s) and modestly sized (13–24px)');
   // _seedDecor honours the size range.
   const el2 = ctx.document.createElement('div');
-  ctx._seedDecor(el2, 5, '⭐', null, 0.8, 11, 20, 13, 26);
-  assertEqual(el2.childElementCount, 5, 'the page layer seeds its drifting pieces');
+  ctx._seedDecor(el2, 5, '⭐', null, 0.8, 11, 20, 13, 24);
+  assertEqual(el2.childElementCount, 5, 'the header layer seeds its drifting pieces');
 });
 
 await check('ANZAC Day is themed solemnly — no falling decoration, respectful quote', () => {
@@ -6783,7 +6783,7 @@ await check('expenses tab: payment & category dropdowns drive single-select filt
   assertTrue(ctx._expActiveFilters().pay.length === 0 && ctx._expActiveFilters().cat === '', 'clear resets both filters');
 });
 
-await check('modals: card-style sheets are centered and scroll; decoration hides under any open modal', () => {
+await check('modals: card-style sheets are centered and scroll', () => {
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
   // Card-style modals sit in the middle (not pinned to the bottom like slide-up sheets).
   assertTrue(/\.modal-overlay:has\(\.modal-sheet\)\s*\{\s*align-items:\s*center/.test(html),
@@ -6791,10 +6791,9 @@ await check('modals: card-style sheets are centered and scroll; decoration hides
   // And they cap their height + scroll so long text always fits.
   assertTrue(/\.modal-sheet\s*\{[^}]*max-height:\s*88vh[^}]*overflow-y:\s*auto/.test(html),
     'the .modal-sheet must cap its height and scroll so content never overflows');
-  // Black-overlay fix: the fixed decoration is hidden whenever a modal is open (its
-  // backdrop-filter over a fixed layer renders a black box on iOS).
-  assertTrue(/html\.occasion:has\(\.modal-overlay\.open\) \.page-decor\{display:none\}/.test(html),
-    'the page decoration must hide while a modal is open, to avoid the iOS black-box overlay');
+  // The confetti layer must NOT clip (overflow:hidden on a fixed animated layer black-boxes on iOS).
+  assertTrue(/launchConfetti[\s\S]*?position:fixed;inset:0;pointer-events:none;z-index:100000'/.test(html),
+    'the confetti layer has no overflow:hidden (avoids the iOS black-box)');
 });
 
 await check('home offset component shows the real-offset line (true offset + pending card charges)', () => {
@@ -6819,8 +6818,42 @@ await check('savings celebration: detects a fully-funded cycle and is wired to f
   // The on-open safety net exists, is guarded once per cycle, and is wired into app open + resume.
   assertTrue(typeof ctx.maybeCelebrateAllSalary === 'function', 'maybeCelebrateAllSalary() exists');
   assertTrue(/function showApp\(\)[\s\S]*?maybeCelebrateAllSalary\(\)/.test(html), 'the celebration check runs on app open');
-  assertTrue(/renderContent\(\);\s*setTimeout\(\(\) => \{ try \{ maybeCelebrateAllSalary\(\)/.test(html), 'it also runs after the app-open/day-change recurring apply');
+  assertTrue(/renderContent\(\);\s*setTimeout\(\(\) => \{[\s\S]*?maybeCelebrateAllSalary\(\)/.test(html), 'it also runs after the app-open/day-change recurring apply');
   assertTrue(/celebratedCycles\.includes\(prog\.cycleKey\)/.test(html), 'it is guarded to fire only once per cycle');
+});
+
+await check('reconcile is offered only for a statement that has CLOSED and is still UNPAID', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  // Buttons are built from a filtered list, not every card.
+  assertTrue(/_reconcilableCards = ccAccts\.filter\(cc =>[\s\S]*?_ccStatementPayable\(cc\.id[\s\S]*?getCCGoalContributions\(cc\.id[\s\S]*?grossTotal > 0\.01\)/.test(html),
+    'reconcilable cards = statement closed (payable) AND still owing');
+  assertTrue(/_reconcilableCards\.map\(cc =>[\s\S]*?openStatementUpload/.test(html),
+    'the reconcile buttons render only for reconcilable cards (a paid card gets none)');
+  assertTrue(!/ccAccts\.map\(cc => '<button data-aid="' \+ cc\.id \+ '" onclick="openStatementUpload/.test(html),
+    'the old unfiltered per-card reconcile button is gone');
+});
+
+await check('new-cycle confetti: fires once per new cycle only when last cycle ended under budget', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  assertTrue(typeof ctx.maybeCelebrateNewCycle === 'function', 'maybeCelebrateNewCycle() exists');
+  // It reads the just-ended cycle's final left-to-spend and only celebrates a positive one.
+  assertTrue(/function maybeCelebrateNewCycle[\s\S]*?getCycleSummary\(-1\)[\s\S]*?prevLeft > 0\.005[\s\S]*?showNewCycleCelebration/.test(html),
+    'it celebrates only when last cycle (offset -1) ended with a positive left-to-spend');
+  assertTrue(/daysIn > 2/.test(html), 'it only fires near the start of the cycle, not mid-cycle');
+  // Wired into app open + resume.
+  assertTrue(/function showApp\(\)[\s\S]*?maybeCelebrateNewCycle\(\)/.test(html), 'wired into app open');
+  // getCycleSummary(-1).diff is the previous cycle final left-to-spend.
+  ctx.state = buildMockState();
+  const prev = ctx.getCycleSummary(-1);
+  assertTrue(prev && typeof prev.diff === 'number', 'the previous cycle exposes a final left-to-spend (diff)');
+  // Guard: calling it records the cycle as handled so it never double-fires.
+  ctx.state.celebratedCycleStarts = [];
+  const key = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
+  ctx.maybeCelebrateNewCycle();
+  assertTrue(ctx.state.celebratedCycleStarts.includes(key), 'the cycle is marked handled after the check');
+  const n = ctx.state.celebratedCycleStarts.length;
+  ctx.maybeCelebrateNewCycle();
+  assertEqual(ctx.state.celebratedCycleStarts.length, n, 'a second open in the same cycle is a no-op');
 });
 
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);

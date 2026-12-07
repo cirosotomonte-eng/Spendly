@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.152.0';
-const BUILD_TIME = '07 Dec 2026 8:39 AM AEDT';
+const APP_VERSION = '2.153.0';
+const BUILD_TIME = '08 Dec 2026 8:27 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -584,13 +584,9 @@ async function applyUpdate() {
   .hd-snow span{position:absolute;top:-14px;opacity:.5;animation:snowFall linear infinite;will-change:transform}
   /* Full-page drifting decoration (any active occasion) — fixed over the whole viewport,
      BEHIND the content/cards (shows through the gaps), taps pass straight through. */
-  .page-decor{display:none;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-  html.occasion #app{position:relative;z-index:1}
-  html.occasion .page-decor{display:block}
-  /* Hide the fixed decoration whenever a modal is open: a modal's backdrop-filter blur
-     over a position:fixed layer renders an opaque black box on iOS Safari. */
-  html.occasion:has(.modal-overlay.open) .page-decor{display:none}
-  .page-decor span{position:absolute;top:-30px;animation:snowFall linear infinite}
+  /* Festive drift lives inside the header zone (clipped to it). A full-viewport fixed
+     layer triggered an opaque black-box compositing bug on iOS Safari, so the drift is
+     confined to the header where it has always rendered cleanly. */
 </style>
 <script>try{document.documentElement.classList.toggle('festive', new Date().getMonth()===11);}catch(e){}</script>
 
@@ -917,9 +913,6 @@ async function applyUpdate() {
   </div>
 </div>
 
-<!-- Full-page occasion decoration — a body-level layer BEHIND #app (so it never sits on
-     top of content). Hidden until an occasion is active. -->
-<div class="page-decor" id="pageDecor" aria-hidden="true"></div>
 <div id="app">
   <div class="header">
     <!-- Occasion header backdrop: theme-driven glow (clipped to the header) -->
@@ -3651,7 +3644,7 @@ function applyFestiveBranding() {
     const occ = getActiveOccasion();
     const root = document.documentElement;
     const lbl = document.getElementById('projSaveLabel');
-    const dec = document.getElementById('pageDecor');
+    const dec = document.getElementById('headerSnow');
     root.classList.toggle('occasion', !!occ);
     if (occ) {
       root.setAttribute('data-occasion', occ.id);
@@ -3659,8 +3652,8 @@ function applyFestiveBranding() {
       root.style.setProperty('--occ-c2', (occ.glow && occ.glow[1]) || 'transparent');
       if (lbl) lbl.textContent = (occ.saveEmoji || '💚') + ' On track to save:';
       if (dec) {
-        // Drift across the whole page: more pieces, bigger (16–34px), slow & gentle (11–20s).
-        if (occ.decor) _seedDecor(dec, (occ.decor.count||12) + 10, occ.decor.char, occ.decor.color, occ.decor.opacity, 11, 20, 13, 26);
+        // Gentle drift in the header zone: slow (11–20s), modestly sized (13–24px).
+        if (occ.decor) _seedDecor(dec, occ.decor.count || 12, occ.decor.char, occ.decor.color, occ.decor.opacity, 11, 20, 13, 24);
         else dec.innerHTML = '';
       }
     } else {
@@ -12550,9 +12543,12 @@ function deleteOffsetTx() {
 function showApp() {
   document.getElementById('app').style.visibility = 'visible';
   rebuildBottomNav();
-  // After the app has loaded and recurring items have applied, show the savings
-  // celebration if this cycle is fully funded and it hasn't been shown yet.
-  setTimeout(() => { try { maybeCelebrateAllSalary(); } catch (e) {} }, 1200);
+  // After the app has loaded and recurring items have applied, run the open-time
+  // celebrations: new-cycle (ended last cycle under budget) and savings fully funded.
+  setTimeout(() => {
+    try { maybeCelebrateNewCycle(); } catch (e) {}
+    try { maybeCelebrateAllSalary(); } catch (e) {}
+  }, 1200);
 }
 // ── Mortgage interest log ─────────────────────────────────────────────────────
 let editingMortgageInterestId = null;
@@ -20469,7 +20465,9 @@ function launchConfetti(count) {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   } catch(e) {}
   const layer = document.createElement('div');
-  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:100000;overflow:hidden';
+  // No overflow:hidden — a fixed, clipped layer with animated children can render as an
+  // opaque black box on iOS Safari. Confetti falls off-screen on its own, so no clip needed.
+  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:100000';
   const colors = ['#34C759','#4F8EF7','#f0a860','#ff5c5c','#c084fc','#fbbf24'];
   let html = '';
   for (let i = 0; i < count; i++) {
@@ -20486,6 +20484,49 @@ function launchConfetti(count) {
   layer.innerHTML = html;
   document.body.appendChild(layer);
   setTimeout(() => { try { layer.remove(); } catch(e) {} }, 5200);
+}
+
+// New-cycle celebration: on the first open of a new budget cycle, if you finished the
+// cycle just gone with money still left to spend (a positive final budget), celebrate it
+// with confetti. Guarded once per cycle, and only within the first couple of days so it
+// reads as a start-of-cycle moment, not a mid-cycle surprise.
+function maybeCelebrateNewCycle() {
+  try {
+    const key = dateToStr(getCycleRange(0).cycleEnd);
+    if (!state.celebratedCycleStarts) state.celebratedCycleStarts = [];
+    if (state.celebratedCycleStarts.includes(key)) return;
+    const { cycleStart } = getCycleRange(0);
+    const today = new Date(); today.setHours(0,0,0,0);
+    const daysIn = Math.round((today - cycleStart) / 86400000);
+    if (daysIn > 2) { state.celebratedCycleStarts.push(key); saveState(); return; } // opened too late into the cycle — mark handled, don't surprise mid-cycle
+    const prevLeft = (getCycleSummary(-1) || {}).diff || 0;
+    state.celebratedCycleStarts.push(key);
+    saveState();
+    if (prevLeft > 0.005) showNewCycleCelebration(prevLeft);
+  } catch (e) {}
+}
+
+function showNewCycleCelebration(amount) {
+  const existing = document.getElementById('newCycleCelebrationModal');
+  if (existing) existing.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'newCycleCelebrationModal';
+  overlay.className = 'modal-overlay open';
+  overlay.style.alignItems = 'center';
+  overlay.innerHTML =
+    '<div class="modal-sheet" style="text-align:center">' +
+      '<div style="font-size:42px;line-height:1;margin-bottom:10px">🎉</div>' +
+      '<div style="font-size:18px;font-weight:800;margin-bottom:6px">You stayed under budget!</div>' +
+      '<div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:16px">You finished last cycle with money to spare, and a fresh cycle starts today. Nice work. 👏</div>' +
+      '<div style="background:var(--surface2);border-radius:12px;padding:14px;margin-bottom:16px">' +
+        '<div style="font-size:26px;font-weight:800;color:#34C759">' + fmt(amount) + '</div>' +
+        '<div style="font-size:11px;color:var(--muted);margin-top:3px">left to spend when the cycle closed</div>' +
+      '</div>' +
+      '<button onclick="document.getElementById(\'newCycleCelebrationModal\').remove()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Let’s go</button>' +
+    '</div>';
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  launchConfetti(80);
 }
 
 function payPendingItem(pendingId) {
@@ -22871,7 +22912,14 @@ function renderAccounts() {
         '</div>';
       }
       // ── ① Reconcile statement (recommended, never blocks) ──────────────────
-      if (ccAccts.length > 0) {
+      // Only offer to reconcile a card whose statement for THIS cycle has actually
+      // closed AND is still unpaid. A statement that's already paid has nothing left to
+      // reconcile, and one that hasn't closed yet hasn't been issued — so neither gets a
+      // button. (Same per-card test as _anyCreditCardStillOwing, which gates the card.)
+      const _reconcilableCards = ccAccts.filter(cc =>
+        _ccStatementPayable(cc.id, _salaryCycleOffset) &&
+        getCCGoalContributions(cc.id, _salaryCycleOffset).grossTotal > 0.01);
+      if (_reconcilableCards.length > 0) {
         reconcileStatementCardHtml = '<div style="background:var(--surface);border-radius:var(--r);padding:14px;margin-bottom:14px">' +
           '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px">' +
             '<div>' +
@@ -22880,7 +22928,7 @@ function renderAccounts() {
             '</div>' +
             '<div style="font-size:10px;font-weight:700;color:var(--accent);background:var(--accent-dim);border-radius:100px;padding:4px 10px;white-space:nowrap">Recommended</div>' +
           '</div>' +
-          ccAccts.map(cc => '<button data-aid="' + cc.id + '" onclick="openStatementUpload(this.dataset.aid)" style="width:100%;background:var(--accent-dim);color:var(--accent);border:none;border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:6px">📄 Reconcile ' + (ccAccts.length > 1 ? (cc.name || 'card') : 'statement') + '</button>').join('') +
+          _reconcilableCards.map(cc => '<button data-aid="' + cc.id + '" onclick="openStatementUpload(this.dataset.aid)" style="width:100%;background:var(--accent-dim);color:var(--accent);border:none;border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:6px">📄 Reconcile ' + (_reconcilableCards.length > 1 ? (cc.name || 'card') : 'statement') + '</button>').join('') +
         '</div>';
       }
       const _ccOwed = getSalaryCCOwed();
@@ -24613,14 +24661,14 @@ document.addEventListener('visibilitychange', () => {
         applyRecurringExpenses(); applyRecurringSavings(); applyRecurringIncome(); applySuperContributions(); migrateOffsetToAccount(); backfillDepositCycleDates(); backfillRecurringSavingsGoalId();
         recordTodayOffsetSaving();
         renderContent();
-        setTimeout(() => { try { maybeCelebrateAllSalary(); } catch (e) {} }, 700);
+        setTimeout(() => { try { maybeCelebrateNewCycle(); } catch (e) {} try { maybeCelebrateAllSalary(); } catch (e) {} }, 700);
       });
     } else {
       // Same day — just apply recurring on existing state (do NOT reload from cloud —
       // that would overwrite any unsaved in-memory changes)
       applyRecurringExpenses(); applyRecurringSavings(); applyRecurringIncome(); applySuperContributions(); migrateOffsetToAccount(); backfillDepositCycleDates(); backfillRecurringSavingsGoalId();
       renderContent();
-      setTimeout(() => { try { maybeCelebrateAllSalary(); } catch (e) {} }, 700);
+      setTimeout(() => { try { maybeCelebrateNewCycle(); } catch (e) {} try { maybeCelebrateAllSalary(); } catch (e) {} }, 700);
     }
   }
 });
