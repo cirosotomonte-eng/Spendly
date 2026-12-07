@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.153.0';
-const BUILD_TIME = '08 Dec 2026 8:27 AM AEDT';
+const APP_VERSION = '2.154.0';
+const BUILD_TIME = '08 Dec 2026 8:37 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -20453,37 +20453,52 @@ function showSavingsCelebration(prog) {
         '</div>' +
       '</div>' +
       '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:16px">📊 Head to <b>Insights</b> to see where your money went this cycle.</div>' +
-      '<button onclick="document.getElementById(\'savingsCelebrationModal\').remove()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Nice</button>' +
+      '<button onclick="closeCelebration(\'savingsCelebrationModal\')" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Nice</button>' +
     '</div>';
   document.body.appendChild(overlay);
-  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
-  if (tier.confetti > 0) launchConfetti(tier.confetti);
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeCelebration('savingsCelebrationModal'); });
+  if (tier.confetti > 0) launchConfetti(tier.confetti, 'savingsCelebrationModal');
 }
 
-function launchConfetti(count) {
+// With a modalId, the confetti keeps raining (each piece loops) until the modal is closed
+// via closeCelebration() — not a timed burst. Without one, it's a one-off 5.2s burst.
+function launchConfetti(count, modalId) {
   try {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   } catch(e) {}
+  const layerId = 'confettiLayer' + (modalId ? '-' + modalId : '');
+  const prior = document.getElementById(layerId);
+  if (prior) prior.remove();
   const layer = document.createElement('div');
+  layer.id = layerId;
   // No overflow:hidden — a fixed, clipped layer with animated children can render as an
   // opaque black box on iOS Safari. Confetti falls off-screen on its own, so no clip needed.
   layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:100000';
   const colors = ['#34C759','#4F8EF7','#f0a860','#ff5c5c','#c084fc','#fbbf24'];
+  // Looped pieces (modal mode): stagger start delays widely so the rain is continuous and
+  // even, not a single wave. Burst mode keeps the short, tight timing.
+  const iteration = modalId ? 'infinite' : 'forwards';
   let html = '';
   for (let i = 0; i < count; i++) {
     const left = Math.random() * 100;
-    const delay = Math.random() * 0.7;
-    const dur = 2.2 + Math.random() * 1.6;
+    const delay = Math.random() * (modalId ? 3.0 : 0.7);
+    const dur = (modalId ? 2.8 : 2.2) + Math.random() * (modalId ? 2.4 : 1.6);
     const size = 6 + Math.random() * 7;
     const col = colors[i % colors.length];
     const rot = Math.random() * 360;
     const round = Math.random() > 0.5 ? '50%' : '2px';
     html += '<div style="position:absolute;top:-20px;left:' + left + '%;width:' + size + 'px;height:' + (size*1.4) + 'px;background:' + col +
-      ';border-radius:' + round + ';transform:rotate(' + rot + 'deg);animation:confettiFall ' + dur + 's linear ' + delay + 's forwards"></div>';
+      ';border-radius:' + round + ';transform:rotate(' + rot + 'deg);animation:confettiFall ' + dur + 's linear ' + delay + 's ' + iteration + '"></div>';
   }
   layer.innerHTML = html;
   document.body.appendChild(layer);
-  setTimeout(() => { try { layer.remove(); } catch(e) {} }, 5200);
+  if (!modalId) setTimeout(() => { try { layer.remove(); } catch(e) {} }, 5200);
+}
+
+// Close a celebration modal and stop its confetti together (used by the CTA and backdrop tap).
+function closeCelebration(modalId) {
+  const m = document.getElementById(modalId); if (m) m.remove();
+  const c = document.getElementById('confettiLayer-' + modalId); if (c) c.remove();
 }
 
 // New-cycle celebration: on the first open of a new budget cycle, if you finished the
@@ -20522,11 +20537,11 @@ function showNewCycleCelebration(amount) {
         '<div style="font-size:26px;font-weight:800;color:#34C759">' + fmt(amount) + '</div>' +
         '<div style="font-size:11px;color:var(--muted);margin-top:3px">left to spend when the cycle closed</div>' +
       '</div>' +
-      '<button onclick="document.getElementById(\'newCycleCelebrationModal\').remove()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Let’s go</button>' +
+      '<button onclick="closeCelebration(\'newCycleCelebrationModal\')" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Let’s go</button>' +
     '</div>';
   document.body.appendChild(overlay);
-  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
-  launchConfetti(80);
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeCelebration('newCycleCelebrationModal'); });
+  launchConfetti(80, 'newCycleCelebrationModal');
 }
 
 function payPendingItem(pendingId) {

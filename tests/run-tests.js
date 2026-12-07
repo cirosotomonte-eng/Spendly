@@ -6856,6 +6856,20 @@ await check('new-cycle confetti: fires once per new cycle only when last cycle e
   assertEqual(ctx.state.celebratedCycleStarts.length, n, 'a second open in the same cycle is a no-op');
 });
 
+await check('celebration confetti keeps raining until the modal is closed (not a timed burst)', () => {
+  const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
+  assertTrue(/const iteration = modalId \? 'infinite' : 'forwards'/.test(html),
+    'confetti loops (infinite) while a celebration modal is open');
+  assertTrue(/if \(!modalId\) setTimeout\(\(\) => \{ try \{ layer\.remove/.test(html),
+    'only the legacy burst auto-removes on a timer — modal-tied confetti persists');
+  assertTrue(/function closeCelebration\(modalId\)[\s\S]*?getElementById\('confettiLayer-' \+ modalId\)/.test(html),
+    'closeCelebration removes the modal AND stops its confetti together');
+  assertTrue(/launchConfetti\(tier\.confetti, 'savingsCelebrationModal'\)/.test(html) && html.includes("closeCelebration('savingsCelebrationModal')"),
+    'the savings celebration rains until its CTA closes it');
+  assertTrue(/launchConfetti\(80, 'newCycleCelebrationModal'\)/.test(html) && html.includes("closeCelebration('newCycleCelebrationModal')"),
+    'the new-cycle celebration rains until its CTA closes it');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
