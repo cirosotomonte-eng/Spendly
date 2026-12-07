@@ -6870,6 +6870,31 @@ await check('celebration confetti keeps raining until the modal is closed (not a
     'the new-cycle celebration rains until its CTA closes it');
 });
 
+await check('reconciliation excludes statement payments (e.g. "Payment received"), not charges or refunds', () => {
+  assertTrue(typeof ctx._isStatementPaymentLine === 'function', '_isStatementPaymentLine() exists');
+  // Recognised as a statement payment (excluded)
+  ['Payment Received - Thank You', 'PAYMENT RECEIVED', 'Thank you for your payment',
+   'DIRECT DEBIT PAYMENT', 'Online Payment Received', 'BPAY PAYMENT', 'Payment, thank you'
+  ].forEach(s => assertTrue(ctx._isStatementPaymentLine(s), 'should treat as a statement payment: ' + s));
+  // NOT a payment — a real charge or refund must still reconcile
+  ['Woolworths 1234', 'Qantas Airways', 'REFUND - David Jones', 'Amazon AU', 'Netflix', ''
+  ].forEach(s => assertTrue(!ctx._isStatementPaymentLine(s), 'should NOT treat as a statement payment: ' + s));
+  // Behavioural: a statement with a payment credit drops it from reconciliation entirely.
+  ctx.state = buildMockState();
+  const today = ctx.todayStr();
+  const txns = [
+    { date: today, merchant: 'Woolworths', amount: 50, isCredit: false },
+    { date: today, merchant: 'PAYMENT RECEIVED - THANK YOU', amount: 1200, isCredit: true },
+    { date: today, merchant: 'Refund - Myer', amount: 30, isCredit: true },
+  ];
+  ctx.runStatementReconciliation('ccMock', txns, 0, null);
+  const r = (ctx.window && ctx.window._reconciliation && ctx.window._reconciliation.result) || ctx._reconciliation && ctx._reconciliation.result;
+  assertTrue(!!r, 'reconciliation produced a result');
+  assertEqual(r.skippedPayments, 1, 'the one statement-payment line is counted as excluded');
+  const allCredits = [].concat(r.creditsUnmatched||[], (r.creditsWithMatch||[]).map(m=>m.credit), (r.creditsAlreadyLogged||[]).map(x=>x.credit));
+  assertTrue(!allCredits.some(c => Math.abs(c.amount - 1200) < 0.01), 'the $1200 payment never appears as a credit to handle');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
