@@ -30,6 +30,8 @@ function loadApp(htmlPath) {
   scriptSrc += '\n;function __setFailures(v) { _consecutiveSyncFailures = v; }\n;function __getFailures() { return _consecutiveSyncFailures; }\n';
   scriptSrc += '\n;function __setUnsynced(v) { _hasUnsyncedChanges = v; }\n;function __getUnsynced() { return _hasUnsyncedChanges; }\n';
   scriptSrc += '\n;function __setAnSection(v) { analyticsSection = v; }\n;function __getAnSection() { return analyticsSection; }\n';
+  scriptSrc += '\n;function __setAnAllTime(v) { anAllTime = v; }\n;function __getAnAllTime() { return anAllTime; }\n';
+  scriptSrc += '\n;function __setAnCycleOffset(v) { anCycleOffset = v; }\n;function __getAnCycleOffset() { return anCycleOffset; }\n';
   scriptSrc += '\n;function __getColorFamilies() { return COLOR_FAMILIES; }\n';
   scriptSrc += '\n;function __setViewingAccount(v) { _viewingAccountId = v; }\n;function __getViewingAccount() { return _viewingAccountId; }\n';
   scriptSrc += '\n;function __setSalaryCycleOffset(v) { _salaryCycleOffset = v; }\n;function __getSalaryCycleOffset() { return _salaryCycleOffset; }\n';
@@ -102,6 +104,16 @@ function loadApp(htmlPath) {
   Object.defineProperty(context, 'analyticsSection', {
     get() { return context.__getAnSection(); },
     set(v) { context.__setAnSection(v); },
+    configurable: true,
+  });
+  Object.defineProperty(context, 'anAllTime', {
+    get() { return context.__getAnAllTime(); },
+    set(v) { context.__setAnAllTime(v); },
+    configurable: true,
+  });
+  Object.defineProperty(context, 'anCycleOffset', {
+    get() { return context.__getAnCycleOffset(); },
+    set(v) { context.__setAnCycleOffset(v); },
     configurable: true,
   });
   Object.defineProperty(context, 'COLOR_FAMILIES', {

@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.156.0';
-const BUILD_TIME = '08 Dec 2026 5:54 PM AEDT';
+const APP_VERSION = '2.157.0';
+const BUILD_TIME = '08 Dec 2026 7:27 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -7674,11 +7674,26 @@ function renderAnalyticsHeatmap() {
       '</div>'
     : '';
 
-  // Table — header row (cycle labels)
+  // Span caption — in all-time mode, say exactly how much time the grid covers
+  let spanCaption = '';
+  if (anAllTime) {
+    const realSpan = Math.max(1, 1 - oldestCycleOffset());
+    const first = cycles[0], last = cycles[cycles.length - 1];
+    const f = first.cycleStart.toLocaleDateString('en-AU', { month: 'short', year: 'numeric' });
+    const l = last.cycleEnd.toLocaleDateString('en-AU', { month: 'short', year: 'numeric' });
+    const shown = cycles.length;
+    spanCaption = '<div style="font-size:11px;color:var(--muted);margin:0 0 12px">' +
+      f + ' – ' + l + ' · ' + shown + ' cycle' + (shown === 1 ? '' : 's') +
+      (realSpan > shown ? ' (most recent ' + shown + ' of ' + realSpan + ')' : '') + '</div>';
+  }
+
+  // Table — header row (cycle labels). Sticky cells carry a left box-shadow the width of the
+  // full-bleed padding so scrolled cells can't peek past the Category column.
   const colLabelStyle = 'font-size:9px;color:var(--muted);text-align:center;padding:0 2px 6px;white-space:nowrap;';
   const stickyBg = 'var(--bg)';
-  let html = legendHtml + '<div style="overflow-x:auto;margin:0 -20px;padding:0 20px 16px"><table style="border-collapse:separate;border-spacing:3px;min-width:max-content">';
-  html += '<thead><tr><th style="position:sticky;left:0;z-index:3;background:' + stickyBg + ';text-align:left;font-size:10px;color:var(--muted);padding:0 10px 6px 0;font-weight:600;white-space:nowrap">Category</th>';
+  const stickyShadow = 'box-shadow:-20px 0 0 ' + stickyBg + ';';
+  let html = spanCaption + legendHtml + '<div style="overflow-x:auto;margin:0 -20px;padding:0 20px 16px"><table style="border-collapse:separate;border-spacing:3px;min-width:max-content">';
+  html += '<thead><tr><th style="position:sticky;left:0;z-index:3;background:' + stickyBg + ';' + stickyShadow + 'text-align:left;font-size:10px;color:var(--muted);padding:0 10px 6px 0;font-weight:600;white-space:nowrap">Category</th>';
   cycles.forEach(c => { html += '<th style="' + colLabelStyle + '">' + c.label + '</th>'; });
   html += '<th style="' + colLabelStyle + 'padding-left:6px">Total</th></tr></thead><tbody>';
 
@@ -7687,7 +7702,7 @@ function renderAnalyticsHeatmap() {
     if (catTotal === 0) return; // skip empty cats
     const shortName = cat.name.length > 12 ? cat.name.slice(0, 12) + '…' : cat.name;
     html += '<tr>';
-    html += '<td style="position:sticky;left:0;z-index:2;background:' + stickyBg + ';padding:0 10px 0 0;white-space:nowrap;font-size:12px" title="' + cat.name + '">' + cat.icon + ' ' + shortName + '</td>';
+    html += '<td style="position:sticky;left:0;z-index:2;background:' + stickyBg + ';' + stickyShadow + 'padding:0 10px 0 0;white-space:nowrap;font-size:12px" title="' + cat.name + '">' + cat.icon + ' ' + shortName + '</td>';
     cycles.forEach(c => {
       const val = c.bycat[cat.id] || 0;
       const bg = cellColor(val, cat.color, cat.budgetLimit);
@@ -7702,7 +7717,7 @@ function renderAnalyticsHeatmap() {
 
   // Cycle totals footer row
   html += '<tr style="border-top:1px solid var(--border)">';
-  html += '<td style="position:sticky;left:0;z-index:2;background:' + stickyBg + ';padding:6px 10px 2px 0;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;white-space:nowrap">Total</td>';
+  html += '<td style="position:sticky;left:0;z-index:2;background:' + stickyBg + ';' + stickyShadow + 'padding:6px 10px 2px 0;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;white-space:nowrap">Total</td>';
   let grandTotal = 0;
   cycles.forEach(c => {
     grandTotal += c.total;

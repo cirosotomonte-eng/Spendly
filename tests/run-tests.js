@@ -6939,17 +6939,37 @@ await check('getMultiCycleData(num, endOffset) anchors the window to a past cycl
 
 await check('Analytics period-scoped sections render in every mode (current / all-time / past) without throwing', () => {
   ctx.state = buildMockState();
-  ctx.state.expenses.push({ id: 'anR', date: ctx.todayStr(), amount: 12, categoryId: 'cat1', name: 'Test Cafe' });
+  ctx.localStorage.setItem('spendly_lock_skipped', '1'); // satisfy isSetupComplete() so render runs (not an early-return)
+  ctx.state.expenses.push({ id: 'anR', date: ctx.todayStr(),           amount: 12, categoryId: 'cat1', name: 'Test Cafe' });
+  ctx.state.expenses.push({ id: 'anR2', date: addDays(ctx.todayStr(), -40), amount: 30, categoryId: 'cat1', name: 'Old Cafe' });
   ctx.Chart = function () { this.destroy = function () {}; };
   ['overview', 'merchants', 'heatmap'].forEach(sec => {
     ctx.analyticsSection = sec;
     ctx.anAllTime = false; ctx.anCycleOffset = 0;
     assertNoThrow(() => ctx.renderAnalytics(), sec + ' must not throw for the current cycle');
+    assertTrue((ctx.document.getElementById('anBody').innerHTML || '').length > 0, sec + ' actually rendered (no silent early-return)');
     ctx.anAllTime = true;
     assertNoThrow(() => ctx.renderAnalytics(), sec + ' must not throw in all-time mode');
     ctx.anAllTime = false; ctx.anCycleOffset = -1;
     assertNoThrow(() => ctx.renderAnalytics(), sec + ' must not throw for a past cycle');
   });
+  ctx.analyticsSection = 'overview'; ctx.anAllTime = false; ctx.anCycleOffset = 0;
+});
+
+
+await check('Heat map all-time shows a time-span caption and sticky column blocks the left sliver', () => {
+  ctx.state = buildMockState();
+  ctx.localStorage.setItem('spendly_lock_skipped', '1'); // satisfy isSetupComplete() so render runs
+  ctx.state.expenses.push({ id: 'hmCur', date: ctx.todayStr(),          amount: 15, categoryId: 'cat1' });
+  ctx.state.expenses.push({ id: 'hmOld', date: addDays(ctx.todayStr(), -40), amount: 25, categoryId: 'cat1' });
+  ctx.analyticsSection = 'heatmap';
+  ctx.anAllTime = true; ctx.anCycleOffset = 0;
+  assertNoThrow(() => ctx.renderAnalytics(), 'all-time heat map must render');
+  const html = (ctx.document.getElementById('anBody').innerHTML) || '';
+  assertTrue(/\bcycles?\b/.test(html) && html.includes(' – '),
+    'all-time heat map shows a span caption with a date range and cycle count');
+  assertTrue(html.includes('box-shadow:-20px 0 0'),
+    'sticky Category column paints over the full-bleed padding so cells cannot peek to its left');
   ctx.analyticsSection = 'overview'; ctx.anAllTime = false; ctx.anCycleOffset = 0;
 });
 
