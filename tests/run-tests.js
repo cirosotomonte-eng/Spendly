@@ -6895,6 +6895,64 @@ await check('reconciliation excludes statement payments (e.g. "Payment received"
   assertTrue(!allCredits.some(c => Math.abs(c.amount - 1200) < 0.01), 'the $1200 payment never appears as a credit to handle');
 });
 
+
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Analytics: per-cycle navigation + all-time (regression) ──');
+
+await check('computeAnalyticsPeriod: cycle offset filters to that cycle; all-time aggregates every cycle', () => {
+  ctx.state = buildMockState();
+  const { cycleStart } = ctx.getCycleRange(-1);
+  const prevDate = addDays(ctx.dateToStr(cycleStart), 2);
+  ctx.state.expenses.push({ id: 'anCur', date: ctx.todayStr(), amount: 10, categoryId: 'cat1' });
+  ctx.state.expenses.push({ id: 'anOld', date: prevDate,        amount: 20, categoryId: 'cat1' });
+  const P0 = ctx.computeAnalyticsPeriod(false, 0);
+  assertTrue(P0.expenses.some(e => e.id === 'anCur') && !P0.expenses.some(e => e.id === 'anOld'),
+    'current-cycle period shows only the current-cycle expense');
+  assertEqual(P0.label, 'This cycle', 'offset 0 is labelled "This cycle"');
+  const Pp = ctx.computeAnalyticsPeriod(false, -1);
+  assertTrue(Pp.expenses.some(e => e.id === 'anOld') && !Pp.expenses.some(e => e.id === 'anCur'),
+    'previous-cycle period shows only the previous-cycle expense (Overview is no longer locked to current)');
+  const Pa = ctx.computeAnalyticsPeriod(true, 0);
+  assertTrue(Pa.allTime && Pa.expenses.some(e => e.id === 'anCur') && Pa.expenses.some(e => e.id === 'anOld'),
+    'all-time period aggregates across cycles');
+  assertEqual(Pa.label, 'All time', 'all-time is labelled "All time"');
+});
+
+await check('clampAnalyticsOffset stays within [oldest .. 0] — never the future, never before data', () => {
+  ctx.state = buildMockState();
+  ctx.state.expenses = [{ id: 'x', date: addDays(ctx.todayStr(), -40), amount: 5, categoryId: 'cat1' }];
+  const oldest = ctx.oldestCycleOffset();
+  assertTrue(oldest < 0, 'a 40-day-old expense implies at least one older cycle');
+  assertEqual(ctx.clampAnalyticsOffset(5), 0, 'cannot navigate into a future cycle');
+  assertEqual(ctx.clampAnalyticsOffset(-999), oldest, 'cannot navigate before the earliest recorded cycle');
+});
+
+await check('getMultiCycleData(num, endOffset) anchors the window to a past cycle (default stays current)', () => {
+  ctx.state = buildMockState();
+  const def = ctx.getMultiCycleData(3);
+  assertEqual(def[def.length - 1].offset, 0, 'default window still ends at the current cycle');
+  assertEqual(def[0].offset, -2, 'default 3-cycle window starts two cycles back');
+  const win = ctx.getMultiCycleData(3, -1);
+  assertEqual(win[win.length - 1].offset, -1, 'windowed heat map ends at the selected (past) cycle');
+  assertEqual(win[0].offset, -3, 'windowed 3-cycle span ends at -1');
+});
+
+await check('Analytics period-scoped sections render in every mode (current / all-time / past) without throwing', () => {
+  ctx.state = buildMockState();
+  ctx.state.expenses.push({ id: 'anR', date: ctx.todayStr(), amount: 12, categoryId: 'cat1', name: 'Test Cafe' });
+  ctx.Chart = function () { this.destroy = function () {}; };
+  ['overview', 'merchants', 'heatmap'].forEach(sec => {
+    ctx.analyticsSection = sec;
+    ctx.anAllTime = false; ctx.anCycleOffset = 0;
+    assertNoThrow(() => ctx.renderAnalytics(), sec + ' must not throw for the current cycle');
+    ctx.anAllTime = true;
+    assertNoThrow(() => ctx.renderAnalytics(), sec + ' must not throw in all-time mode');
+    ctx.anAllTime = false; ctx.anCycleOffset = -1;
+    assertNoThrow(() => ctx.renderAnalytics(), sec + ' must not throw for a past cycle');
+  });
+  ctx.analyticsSection = 'overview'; ctx.anAllTime = false; ctx.anCycleOffset = 0;
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');

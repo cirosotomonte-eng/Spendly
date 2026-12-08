@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.155.0';
-const BUILD_TIME = '08 Dec 2026 9:11 AM AEDT';
+const APP_VERSION = '2.156.0';
+const BUILD_TIME = '08 Dec 2026 5:54 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -377,6 +377,14 @@ async function applyUpdate() {
   .an-tabs::-webkit-scrollbar { display:none; }
   .an-tab { flex-shrink:0; padding:6px 14px; border-radius:100px; font-size:12px; font-weight:600; font-family:var(--font); border:1px solid var(--border); background:var(--surface); color:var(--muted); cursor:pointer; transition:all 0.15s; white-space:nowrap; }
   .an-tab.active { background:var(--accent-dim); border-color:var(--accent); color:var(--accent); }
+  .an-period { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 14px; }
+  .an-period-cycle { display:flex; align-items:center; gap:2px; background:var(--surface); border:1px solid var(--border); border-radius:100px; padding:2px; flex:1; min-width:0; transition:opacity 0.15s; }
+  .an-period-cycle.dim { opacity:0.45; }
+  .an-period-nav { flex-shrink:0; width:28px; height:28px; border-radius:100px; border:none; background:transparent; color:var(--text); font-size:18px; line-height:1; font-family:var(--font); cursor:pointer; display:flex; align-items:center; justify-content:center; }
+  .an-period-nav:disabled { opacity:0.3; cursor:default; }
+  .an-period-label { flex:1; min-width:0; text-align:center; background:transparent; border:none; font-family:var(--font); font-size:12px; font-weight:600; color:var(--text); cursor:pointer; padding:4px 2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .an-period-all { flex-shrink:0; padding:7px 14px; border-radius:100px; font-size:12px; font-weight:600; font-family:var(--font); border:1px solid var(--border); background:var(--surface); color:var(--muted); cursor:pointer; transition:all 0.15s; white-space:nowrap; }
+  .an-period-all.active { background:var(--accent-dim); border-color:var(--accent); color:var(--accent); }
   .an-kpi-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
   .an-kpi { background:var(--surface); border-radius:var(--r); padding:13px 14px; }
   .an-kpi-label { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:4px; }
@@ -6525,12 +6533,18 @@ function onboardingHTML() {
 // ── Analytics tab ─────────────────────────────────────────────────────────────
 let barChart = null, donutChart = null, trendChart = null;
 let analyticsSection = 'overview'; // overview | trends | movers | merchants | heatmap
+// Analytics period selector (drives Overview / Merchants / Heat Map only).
+// anAllTime=true → aggregate across all history; else view cycle at anCycleOffset (0=current, negative=older).
+let anCycleOffset = 0;
+let anAllTime = false;
 
-function getMultiCycleData(numCycles) {
-  // Returns array of { label, total, bycat, expenses, budget, cycleStart, cycleEnd } for last N cycles (0 = current)
+function getMultiCycleData(numCycles, endOffset) {
+  // Returns array of { label, total, bycat, expenses, budget, cycleStart, cycleEnd } for N cycles
+  // ending at endOffset (default 0 = current). e.g. endOffset=-3 ends 3 cycles ago.
+  if (endOffset === undefined) endOffset = 0;
   const result = [];
   for (let i = numCycles - 1; i >= 0; i--) {
-    const offset = -i;
+    const offset = endOffset - i;
     const { cycleStart, cycleEnd } = getCycleRange(offset);
     const exps = state.expenses.filter(e => {
       const d = new Date(e.date + 'T00:00:00');
@@ -6544,6 +6558,61 @@ function getMultiCycleData(numCycles) {
     result.push({ label, total, bycat, expenses: exps, budget, cycleStart, cycleEnd, offset });
   }
   return result;
+}
+
+// ── Analytics period (per-cycle navigation + all-time) ─────────────────────────
+// Most-negative cycle offset that still contains an expense (0 if no data / only current).
+function oldestCycleOffset() {
+  if (!state.expenses || !state.expenses.length) return 0;
+  let minDate = null;
+  state.expenses.forEach(e => { if (e.date && (!minDate || e.date < minDate)) minDate = e.date; });
+  if (!minDate) return 0;
+  let off = 0;
+  for (let i = 0; i <= 600; i++) {
+    const { cycleStart } = getCycleRange(-i);
+    off = -i;
+    if (dateToStr(cycleStart) <= minDate) break;
+  }
+  return off;
+}
+// Keep an analytics offset within [oldest .. 0] (never into the future, never past earliest data).
+function clampAnalyticsOffset(offset) {
+  return Math.max(oldestCycleOffset(), Math.min(0, offset));
+}
+// Pure: resolve a period descriptor for given mode. Used by the three period-based sections.
+function computeAnalyticsPeriod(allTime, offset) {
+  if (allTime) {
+    const exps = state.expenses.slice();
+    let minDate = null;
+    exps.forEach(e => { if (e.date && (!minDate || e.date < minDate)) minDate = e.date; });
+    return { allTime: true, offset: 0, expenses: exps, cycleStart: null, cycleEnd: null,
+             label: 'All time', firstDate: minDate };
+  }
+  const off = clampAnalyticsOffset(offset || 0);
+  const { cycleStart, cycleEnd } = getCycleRange(off);
+  const { cycleStart: prevStart, cycleEnd: prevEnd } = getCycleRange(off - 1);
+  const expenses = state.expenses.filter(e => {
+    const d = new Date(e.date + 'T00:00:00');
+    if (e.deferToNextCycle) return d >= prevStart && d <= prevEnd;
+    return d >= cycleStart && d <= cycleEnd;
+  });
+  const fmtD = (dt) => dt.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+  const label = off === 0 ? 'This cycle' : (fmtD(cycleStart) + ' – ' + fmtD(cycleEnd));
+  return { allTime: false, offset: off, expenses, cycleStart, cycleEnd, label };
+}
+// Live wrapper reading the current selector state.
+function getAnalyticsPeriod() {
+  return computeAnalyticsPeriod(anAllTime, anCycleOffset);
+}
+function anShiftCycle(delta) {
+  anAllTime = false;
+  anCycleOffset = clampAnalyticsOffset(anCycleOffset + delta);
+  renderAnalytics();
+}
+function anSetAllTime(v) {
+  anAllTime = !!v;
+  if (!anAllTime) anCycleOffset = clampAnalyticsOffset(anCycleOffset);
+  renderAnalytics();
 }
 
 
@@ -7087,7 +7156,25 @@ function renderAnalytics() {
     '<button class="an-tab' + (analyticsSection===t.id?' active':'') + '" onclick="analyticsSection=\''+t.id+'\';renderAnalytics()">' + t.label + '</button>'
   ).join('') + '</div>';
 
-  el.innerHTML = tabHeader('Analytics') + tabsHtml + '<div id="anBody"></div>';
+  // Period selector — only the "what did I spend" sections are period-scoped.
+  const PERIOD_SECTIONS = ['overview', 'merchants', 'heatmap'];
+  let periodHtml = '';
+  if (PERIOD_SECTIONS.includes(analyticsSection)) {
+    const cycleLabel = computeAnalyticsPeriod(false, anCycleOffset).label;
+    const atOldest = anAllTime || anCycleOffset <= oldestCycleOffset();
+    const atNewest = anAllTime || anCycleOffset >= 0;
+    periodHtml =
+      '<div class="an-period">' +
+        '<div class="an-period-cycle' + (anAllTime ? ' dim' : '') + '">' +
+          '<button class="an-period-nav" ' + (atOldest ? 'disabled' : '') + ' onclick="anShiftCycle(-1)" aria-label="Older cycle">‹</button>' +
+          '<button class="an-period-label" onclick="anSetAllTime(false)">' + cycleLabel + '</button>' +
+          '<button class="an-period-nav" ' + (atNewest ? 'disabled' : '') + ' onclick="anShiftCycle(1)" aria-label="Newer cycle">›</button>' +
+        '</div>' +
+        '<button class="an-period-all' + (anAllTime ? ' active' : '') + '" onclick="anSetAllTime(' + (anAllTime ? 'false' : 'true') + ')">All time</button>' +
+      '</div>';
+  }
+
+  el.innerHTML = tabHeader('Analytics') + tabsHtml + periodHtml + '<div id="anBody"></div>';
 
   // Destroy old charts
   if (barChart)   { barChart.destroy();   barChart = null; }
@@ -7111,14 +7198,14 @@ function renderAnalytics() {
 // ── Overview ──────────────────────────────────────────────────────────────────
 function renderAnalyticsOverview() {
   const ab = document.getElementById('anBody');
-  // Always show current cycle data regardless of which cycle is being viewed in the expenses tab
-  const { cycleStart, cycleEnd } = getCycleRange(0);
-  const expenses = state.expenses.filter(e => {
-    const d = new Date(e.date + 'T00:00:00');
-    return d >= cycleStart && d <= cycleEnd;
-  });
+  const period = getAnalyticsPeriod();
+  const isCurrent = !period.allTime && period.offset === 0;   // live cycle → projection applies
+  const expenses = period.expenses;
+  // Cycle bounds (only meaningful when not all-time)
+  const cycleStart = period.cycleStart, cycleEnd = period.cycleEnd;
   if (expenses.length === 0) {
-    ab.innerHTML = '<div class="empty" style="padding:40px 0"><div class="empty-icon">📊</div><div class="empty-text">No expenses this cycle yet</div><div class="empty-sub">Add some expenses to see your overview</div></div>';
+    const emptyMsg = period.allTime ? 'No expenses recorded yet' : (isCurrent ? 'No expenses this cycle yet' : 'No expenses in that cycle');
+    ab.innerHTML = '<div class="empty" style="padding:40px 0"><div class="empty-icon">📊</div><div class="empty-text">' + emptyMsg + '</div><div class="empty-sub">Add some expenses to see your overview</div></div>';
     return;
   }
   const total = expenses.reduce((s,e) => s+budgetAmount(e), 0);
@@ -7128,24 +7215,87 @@ function renderAnalyticsOverview() {
 
   const fixedTotal = expenses.filter(e => { const c=catById(e.categoryId); return c&&c.type==='fixed'; }).reduce((s,e)=>s+budgetAmount(e),0);
   const varTotal   = expenses.filter(e => { const c=catById(e.categoryId); return c&&c.type==='variable'; }).reduce((s,e)=>s+budgetAmount(e),0);
-  const overallBudget = getBudgetForDate(todayStr() > dateToStr(cycleStart) ? todayStr() : dateToStr(cycleStart));
-  const cycleSavingsTotal = getFiredRecurringSavingsTotal();
-  const totalBudget = overallBudget > 0 ? Math.max(0, overallBudget - cycleSavingsTotal) : state.categories.reduce((s,c) => s+(c.budgetLimit||0), 0);
+  // ── Summary card: projection for the live cycle, finals for a past cycle, totals for all-time ──
+  let paceCardHtml = '';
+  if (period.allTime) {
+    const nCycles = Math.max(1, 1 - oldestCycleOffset());
+    const avgPerCycle = total / nCycles;
+    paceCardHtml =
+      '<div class="an-card" style="margin-bottom:14px">' +
+        '<div class="an-card-title">All-time spending</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end">' +
+          '<div>' +
+            '<div style="font-size:22px;font-weight:700;letter-spacing:-0.5px">' + fmt(total) + '</div>' +
+            '<div style="font-size:11px;color:var(--muted);margin-top:2px">Total across ' + nCycles + ' cycle' + (nCycles === 1 ? '' : 's') + '</div>' +
+          '</div>' +
+          '<div style="text-align:right">' +
+            '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">Average / cycle</div>' +
+            '<div style="font-size:18px;font-weight:700">' + fmt(avgPerCycle) + '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  } else {
+    const budgetAnchor = isCurrent ? (todayStr() > dateToStr(cycleStart) ? todayStr() : dateToStr(cycleStart)) : dateToStr(cycleStart);
+    const overallBudget = getBudgetForDate(budgetAnchor);
+    const cycleSavingsTotal = isCurrent ? getFiredRecurringSavingsTotal() : 0;
+    const totalBudget = overallBudget > 0 ? Math.max(0, overallBudget - cycleSavingsTotal) : state.categories.reduce((s,c) => s+(c.budgetLimit||0), 0);
+    if (isCurrent) {
+      const today = new Date(); today.setHours(0,0,0,0);
+      const daysElapsed = Math.max(1, Math.round((today - cycleStart) / 86400000) + 1);
+      const totalDaysInCycle = Math.round((cycleEnd - cycleStart) / 86400000) + 1;
+      const daysLeft = Math.max(0, Math.round((cycleEnd - today) / 86400000));
+      const dailyRate = total / daysElapsed;
+      const projected = Math.round(dailyRate * totalDaysInCycle);
+      const projDiff = projected - totalBudget;
+      const paceColor = totalBudget > 0 ? (projected > totalBudget ? 'var(--red)' : projected > totalBudget * 0.9 ? 'var(--orange)' : '#34C759') : 'var(--accent)';
+      const paceLabel = totalBudget > 0
+        ? (projected > totalBudget ? fmt(projDiff) + ' over budget' : fmt(Math.abs(projDiff)) + ' under budget')
+        : 'at current pace';
+      paceCardHtml =
+        '<div class="an-card" style="margin-bottom:14px">' +
+          '<div class="an-card-title">Burn rate & projection</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px">' +
+            '<div>' +
+              '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">' + fmt(dailyRate) + '/day · ' + daysLeft + ' days left</div>' +
+              '<div style="font-size:22px;font-weight:700;letter-spacing:-0.5px;color:'+paceColor+'">' + fmt(projected) + '</div>' +
+              '<div style="font-size:11px;color:var(--muted);margin-top:2px">Projected total · ' + paceLabel + '</div>' +
+            '</div>' +
+            (totalBudget > 0 ?
+            '<div style="text-align:right">' +
+              '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">Discretionary budget</div>' +
+              '<div style="font-size:18px;font-weight:700">' + fmt(totalBudget) + '</div>' +
+            '</div>' : '') +
+          '</div>' +
+          (totalBudget > 0 ? '<div style="background:var(--surface2);border-radius:100px;height:6px;overflow:hidden"><div style="width:'+Math.min(100,Math.round(projected/totalBudget*100))+'%;height:100%;border-radius:100px;background:'+paceColor+';transition:width 0.4s"></div></div>' : '') +
+        '</div>';
+    } else {
+      // Past cycle — final result vs that cycle's budget
+      const diff = totalBudget - total;
+      const overBudget = diff < 0;
+      const col = totalBudget > 0 ? (overBudget ? 'var(--red)' : '#34C759') : 'var(--accent)';
+      const resultLabel = totalBudget > 0
+        ? (overBudget ? fmt(Math.abs(diff)) + ' over budget' : fmt(diff) + ' under budget')
+        : 'total spent';
+      paceCardHtml =
+        '<div class="an-card" style="margin-bottom:14px">' +
+          '<div class="an-card-title">Final for this cycle</div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px">' +
+            '<div>' +
+              '<div style="font-size:22px;font-weight:700;letter-spacing:-0.5px;color:'+col+'">' + fmt(total) + '</div>' +
+              '<div style="font-size:11px;color:var(--muted);margin-top:2px">Spent · ' + resultLabel + '</div>' +
+            '</div>' +
+            (totalBudget > 0 ?
+            '<div style="text-align:right">' +
+              '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">Discretionary budget</div>' +
+              '<div style="font-size:18px;font-weight:700">' + fmt(totalBudget) + '</div>' +
+            '</div>' : '') +
+          '</div>' +
+          (totalBudget > 0 ? '<div style="background:var(--surface2);border-radius:100px;height:6px;overflow:hidden"><div style="width:'+Math.min(100,Math.round(total/totalBudget*100))+'%;height:100%;border-radius:100px;background:'+col+';transition:width 0.4s"></div></div>' : '') +
+        '</div>';
+    }
+  }
 
-  // Pace projection — always current cycle
-  const today = new Date(); today.setHours(0,0,0,0);
-  const daysElapsed = Math.max(1, Math.round((today - cycleStart) / 86400000) + 1);
-  const totalDaysInCycle = Math.round((cycleEnd - cycleStart) / 86400000) + 1;
-  const daysLeft = Math.max(0, Math.round((cycleEnd - today) / 86400000));
-  const dailyRate = total / daysElapsed;
-  const projected = Math.round(dailyRate * totalDaysInCycle);
-  const projDiff = projected - totalBudget;
-  const paceColor = totalBudget > 0 ? (projected > totalBudget ? 'var(--red)' : projected > totalBudget * 0.9 ? 'var(--orange)' : '#34C759') : 'var(--accent)';
-  const paceLabel = totalBudget > 0
-    ? (projected > totalBudget ? fmt(projDiff) + ' over budget' : fmt(Math.abs(projDiff)) + ' under budget')
-    : 'at current pace';
-
-  // Fixed/Variable 3-cycle trend arrows
+  // Fixed/Variable trend arrows — only for the live cycle (vs the prior one)
   function trendArrow(curr, prev) {
     if (!prev || prev === 0) return '';
     const delta = (curr - prev) / prev;
@@ -7153,18 +7303,28 @@ function renderAnalyticsOverview() {
     if (delta < -0.05) return ' <span style="color:#34C759;font-size:12px">↓</span>';
     return ' <span style="color:var(--muted);font-size:12px">→</span>';
   }
-  const prev = getMultiCycleData(2)[0];
+  const prev = isCurrent ? getMultiCycleData(2)[0] : null;
   const prevFixed = prev ? Object.entries(prev.bycat).filter(([cid]) => { const c=catById(cid); return c&&c.type==='fixed'; }).reduce((s,[,v])=>s+v,0) : 0;
   const prevVar   = prev ? Object.entries(prev.bycat).filter(([cid]) => { const c=catById(cid); return c&&c.type==='variable'; }).reduce((s,[,v])=>s+v,0) : 0;
 
-  // Days in cycle bar chart data
-  const dayMap = {};
-  const cur = new Date(cycleStart);
-  while (cur <= cycleEnd) { dayMap[dateToStr(cur)] = 0; cur.setDate(cur.getDate()+1); }
-  expenses.forEach(e => { if (dayMap[e.date] !== undefined) dayMap[e.date] += e.amount; });
-  const dayKeys = Object.keys(dayMap);
-  const dayLabels = dayKeys.map((d,i) => { const dt=new Date(d+'T00:00:00'); return (dt.getDate()===1||i===0)?dt.toLocaleDateString('en-AU',{day:'numeric',month:'short'}):dt.getDate()+''; });
-  const dayData = Object.values(dayMap);
+  // Bar chart data — per-day within a single cycle; per-cycle totals for all-time
+  let dayKeys = [], dayLabels, dayData, barTitle;
+  if (period.allTime) {
+    const nCycles = Math.max(1, 1 - oldestCycleOffset());
+    const mc = getMultiCycleData(nCycles, 0);
+    dayLabels = mc.map(c => c.label);
+    dayData   = mc.map(c => c.total);
+    barTitle  = 'Spending by cycle';
+  } else {
+    const dayMap = {};
+    const cur = new Date(cycleStart);
+    while (cur <= cycleEnd) { dayMap[dateToStr(cur)] = 0; cur.setDate(cur.getDate()+1); }
+    expenses.forEach(e => { if (dayMap[e.date] !== undefined) dayMap[e.date] += e.amount; });
+    dayKeys = Object.keys(dayMap);
+    dayLabels = dayKeys.map((d,i) => { const dt=new Date(d+'T00:00:00'); return (dt.getDate()===1||i===0)?dt.toLocaleDateString('en-AU',{day:'numeric',month:'short'}):dt.getDate()+''; });
+    dayData = Object.values(dayMap);
+    barTitle = 'Spending by day';
+  }
   const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
   const textColor = isDark ? '#888' : '#999';
   const gridColor = isDark ? '#2a2a2a' : '#e8e8e0';
@@ -7175,25 +7335,10 @@ function renderAnalyticsOverview() {
       '<div class="an-kpi"><div class="an-kpi-label">Fixed' + trendArrow(fixedTotal, prevFixed) + '</div><div class="an-kpi-val" style="color:#60b0f0">' + fmt(fixedTotal) + '</div></div>' +
       '<div class="an-kpi"><div class="an-kpi-label">Variable' + trendArrow(varTotal, prevVar) + '</div><div class="an-kpi-val" style="color:#f0a860">' + fmt(varTotal) + '</div></div>' +
     '</div>' +
-    // Pace card
-    '<div class="an-card" style="margin-bottom:14px">' +
-      '<div class="an-card-title">Burn rate & projection</div>' +
-      '<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px">' +
-        '<div>' +
-          '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">' + fmt(dailyRate) + '/day · ' + daysLeft + ' days left</div>' +
-          '<div style="font-size:22px;font-weight:700;letter-spacing:-0.5px;color:'+paceColor+'">' + fmt(projected) + '</div>' +
-          '<div style="font-size:11px;color:var(--muted);margin-top:2px">Projected total · ' + paceLabel + '</div>' +
-        '</div>' +
-        (totalBudget > 0 ?
-        '<div style="text-align:right">' +
-          '<div style="font-size:11px;color:var(--muted);margin-bottom:2px">Discretionary budget</div>' +
-          '<div style="font-size:18px;font-weight:700">' + fmt(totalBudget) + '</div>' +
-        '</div>' : '') +
-      '</div>' +
-      (totalBudget > 0 ? '<div style="background:var(--surface2);border-radius:100px;height:6px;overflow:hidden"><div style="width:'+Math.min(100,Math.round(projected/totalBudget*100))+'%;height:100%;border-radius:100px;background:'+paceColor+';transition:width 0.4s"></div></div>' : '') +
-    '</div>' +
+    // Summary / pace card (period-aware)
+    paceCardHtml +
     // Bar chart
-    '<div class="section-label">Spending by day</div>' +
+    '<div class="section-label">' + barTitle + '</div>' +
     '<div style="overflow-x:auto;overflow-y:hidden;margin:0 -20px;padding:0 20px 8px"><div style="min-width:max-content"><div style="position:relative;height:150px" id="barChartWrap"><canvas id="barChartCanvas"></canvas></div></div></div>' +
     // Donut
     '<div class="section-label" style="margin-top:6px">By category</div>' +
@@ -7224,7 +7369,9 @@ function renderAnalyticsOverview() {
     canvas.height = chartH;
     const todayD = new Date(); todayD.setHours(0,0,0,0);
     const topCatColor = sortedCats[0] ? (catById(sortedCats[0][0])||{color:'#4F8EF7'}).color : '#4F8EF7';
-    const barColors = dayKeys.map(d => new Date(d+'T00:00:00').getTime()===todayD.getTime() ? '#4F8EF7cc' : topCatColor+'99');
+    // Highlight today only when bars are days (cycle view); all-time bars are per-cycle.
+    const barColors = (dayKeys.length ? dayKeys : dayData).map((d) =>
+      (dayKeys.length && new Date(d+'T00:00:00').getTime()===todayD.getTime()) ? '#4F8EF7cc' : topCatColor+'99');
     if (barChart) { barChart.destroy(); barChart = null; }
     barChart = new Chart(canvas, {
       type:'bar',
@@ -7406,7 +7553,9 @@ function renderAnalyticsMovers() {
 // ── Merchants ─────────────────────────────────────────────────────────────────
 function renderAnalyticsMerchants() {
   const ab = document.getElementById('anBody');
-  const expenses = cycleExpenses();
+  const period = getAnalyticsPeriod();
+  const expenses = period.expenses;
+  const periodWord = period.allTime ? 'all time' : (period.offset === 0 ? 'this cycle' : 'that cycle');
 
   // Aggregate by normalised merchant name (trim + lowercase for grouping)
   const byMerchant = {};
@@ -7453,7 +7602,7 @@ function renderAnalyticsMerchants() {
 
   ab.innerHTML =
     '<div class="an-card">' +
-      '<div class="an-card-title">Top by spend — this cycle</div>' +
+      '<div class="an-card-title">Top by spend — ' + periodWord + '</div>' +
       merchants.slice(0,10).map((m,i) => merchantRow(m,i)).join('') +
     '</div>' +
     (byFreq.length && byFreq[0].count > 1 ?
@@ -7473,8 +7622,14 @@ function renderAnalyticsMerchants() {
 // ── Heat Map ──────────────────────────────────────────────────────────────────
 function renderAnalyticsHeatmap() {
   const ab = document.getElementById('anBody');
-  const NUM = 6;
-  const cycles = getMultiCycleData(NUM);
+  // All-time → every cycle with data (capped); otherwise a 6-cycle window ending at the selected cycle.
+  let cycles;
+  if (anAllTime) {
+    const span = Math.max(1, 1 - oldestCycleOffset());
+    cycles = getMultiCycleData(Math.min(18, span), 0);
+  } else {
+    cycles = getMultiCycleData(6, clampAnalyticsOffset(anCycleOffset));
+  }
   const hasSome = cycles.some(c => c.total > 0);
   if (!hasSome) {
     ab.innerHTML = '<div class="empty" style="padding:40px 0"><div class="empty-icon">🔥</div><div class="empty-text">Not enough history yet</div><div class="empty-sub">Keep tracking to see your heat map</div></div>';
