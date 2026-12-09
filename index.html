@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.157.0';
-const BUILD_TIME = '08 Dec 2026 7:27 PM AEDT';
+const APP_VERSION = '2.158.0';
+const BUILD_TIME = '10 Dec 2026 8:56 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -284,9 +284,12 @@ async function applyUpdate() {
   .goals-subtotal span:not(:first-child) { text-align: right; }
 
   /* Modal */
-  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); z-index: 100; display: flex; align-items: flex-end; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+  /* No backdrop-filter: iOS Safari/standalone paints a blurred backdrop as an opaque
+     black box over other animated/transformed layers (festive header, confetti), which
+     showed up as a "black screen you tap to dismiss" behind modals. A plain dim is safe. */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.72); z-index: 100; display: flex; align-items: flex-end; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
   .modal-overlay.open { opacity: 1; pointer-events: all; }
-  .modal { background: var(--surface); border-radius: 24px 24px 0 0; width: 100%; max-width: 600px; margin: 0 auto; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.32,0.72,0,1); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+  .modal { background: var(--surface); border-radius: 24px 24px 0 0; width: 100%; max-width: 600px; margin: 0 auto; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.32,0.72,0,1); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; font-family: var(--font); font-size: 14px; }
   .modal-overlay.open .modal { transform: translateY(0); }
   @keyframes confettiFall { to { transform: translateY(105vh) rotate(720deg); opacity: 0.15; } }
   /* Centred card-style modals. This class was used by several modals but never
@@ -294,7 +297,8 @@ async function applyUpdate() {
      overlay is a flex container and nothing centred or inset them. */
   .modal-sheet { background: var(--surface); border-radius: 18px; padding: 22px; box-sizing: border-box;
     width: calc(100% - 32px); max-width: 420px; margin: 0 auto; max-height: 88vh; overflow-y: auto;
-    -webkit-overflow-scrolling: touch; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+    -webkit-overflow-scrolling: touch; box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+    font-family: var(--font); font-size: 14px; }
   /* Card-style modals sit in the MIDDLE of the screen, not pinned to the bottom like the
      slide-up bottom sheets (.modal). The overlay defaults to flex-end for bottom sheets. */
   .modal-overlay:has(.modal-sheet) { align-items: center; }
@@ -2142,6 +2146,13 @@ async function applyUpdate() {
         <label>Expense category</label>
         <select id="gcExpenseCat"></select>
         <div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5">The amount you paid is logged as an expense on the card above, in this category.</div>
+      </div>
+      <div id="gcCashbackWrap" style="display:flex;align-items:flex-start;gap:10px;margin:12px 0 2px">
+        <div id="gcCashbackCheck" onclick="toggleGcCashback()" style="width:22px;height:22px;border-radius:6px;background:var(--surface3);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:#fff;flex-shrink:0;margin-top:1px"></div>
+        <div>
+          <div style="font-size:13px">Discount is cashback to the card</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:1px">Logs the purchase at full price and adds the discount back as a refund on the card — e.g. a 10% cashback that posts to your statement later.</div>
+        </div>
       </div>
     </div>
     <div id="gcCodeSection" style="display:none">
@@ -16039,7 +16050,13 @@ function computeGiftCardDeal(gc) {
   // A purchase fee (e.g. the activation fee on a prepaid card) adds to what you pay and
   // nets off the saving. amountPaid = face − discount + fee. netSaving = discount − fee.
   const fee = Math.round((parseFloat(gc.fee) || 0) * 100) / 100;
-  const amountPaid = Math.round((face - discountAmount + fee) * 100) / 100;
+  // Cashback mode: you pay full face (+fee) upfront on the card and the discount comes back
+  // as a refund/credit to the card (e.g. 10% cashback that posts a few days later). So the
+  // expense is the full amount and refundAmount is the discount. Otherwise the discount is
+  // taken off the price upfront, as before.
+  const cashback = !!gc.cashbackRefund;
+  const amountPaid = Math.round(((cashback ? face : face - discountAmount) + fee) * 100) / 100;
+  const refundAmount = cashback ? discountAmount : 0;
   const netSaving = Math.round((discountAmount - fee) * 100) / 100;
   const card = gc.paidWithAccountId ? accountById(gc.paidWithAccountId) : null;
   const rate = card ? (parseFloat(card.pointsPerDollar) || 0) : 0;
@@ -16052,7 +16069,7 @@ function computeGiftCardDeal(gc) {
   const basePoints = Math.round(rate * amountPaid);
   const bonusPoints = parseInt(gc.bonusPoints) || 0;
   const totalPoints = basePoints + bonusPoints;
-  return { face, pct, discountAmount, fee, amountPaid, netSaving, program, baseProgram, bonusProgram, rate, basePoints, bonusPoints, totalPoints };
+  return { face, pct, discountAmount, fee, amountPaid, refundAmount, cashback, netSaving, program, baseProgram, bonusProgram, rate, basePoints, bonusPoints, totalPoints };
 }
 
 function _populateGcPaidWith(selectedId) {
@@ -16081,10 +16098,12 @@ function _gcRecalcDeal() {
     paidWithAccountId: document.getElementById('gcPaidWith')?.value || '',
     bonusPoints: document.getElementById('gcBonusPoints')?.value,
     bonusProgram: document.getElementById('gcBonusProgram')?.value || '',
+    cashbackRefund: gcCashbackState,
   });
   let h = '💸 Discount: <strong style="color:#34C759">' + fmt(d.discountAmount) + '</strong>' + (d.face > 0 ? ' (' + (d.pct||0) + '% of ' + fmt(d.face) + ')' : '') +
           (d.fee > 0.005 ? '<br>🏷️ Fee: <strong style="color:var(--text)">' + fmt(d.fee) + '</strong>' : '') +
-          '<br>💳 You pay: <strong style="color:var(--text)">' + fmt(d.amountPaid) + '</strong>' +
+          '<br>💳 You pay' + (d.cashback ? ' upfront' : '') + ': <strong style="color:var(--text)">' + fmt(d.amountPaid) + '</strong>' +
+          (d.cashback && d.refundAmount > 0.005 ? '<br>↩️ Cashback to card: <strong style="color:#34C759">' + fmt(d.refundAmount) + '</strong> <span style="color:var(--muted)">(logged as a refund)</span>' : '') +
           (d.fee > 0.005 ? '<br>📈 Net saving: <strong style="color:' + (d.netSaving >= 0 ? '#34C759' : 'var(--red)') + '">' + (d.netSaving < 0 ? '−' : '') + fmt(Math.abs(d.netSaving)) + '</strong>' : '');
   const ptParts = [];
   if (d.basePoints > 0 && d.baseProgram) ptParts.push('<strong style="color:var(--accent)">' + d.basePoints.toLocaleString() + '</strong> ' + _gcProgLabel(d.baseProgram) + ' earned');
@@ -16136,11 +16155,49 @@ function _syncGiftCardExpense(gc) {
     gc.linkedExpenseId = expId;
   }
 }
+
+// Create / update / remove the linked cashback REFUND for a gift card. When the card's
+// discount is flagged as cashback, the purchase is logged at full price (above) and the
+// discount is credited back to the paid-with card as a ccRefund — the same shape as a
+// manual linked refund, so reconciliation and the offset nets it like any other. Kept in
+// step with the card (no orphaned refund is ever left behind).
+function _syncGiftCardRefund(gc) {
+  const d = computeGiftCardDeal(gc);
+  const shouldRefund = !!gc.cashbackRefund && !!gc.linkedExpenseId && !!gc.paidWithAccountId
+    && d.refundAmount > 0.005 && !!gc.purchaseDate;
+  const txns = state.accountTransactions || (state.accountTransactions = []);
+  const existing = gc.linkedRefundId ? txns.find(t => t.id === gc.linkedRefundId) : null;
+  if (!shouldRefund) {
+    if (existing) state.accountTransactions = txns.filter(t => t.id !== gc.linkedRefundId);
+    gc.linkedRefundId = undefined;
+    return;
+  }
+  const fields = {
+    type: 'ccRefund',
+    toAccountId: gc.paidWithAccountId,
+    amount: d.refundAmount,
+    date: gc.purchaseDate,
+    note: gc.name + ' — cashback',
+    description: gc.name + ' — cashback',
+    linkedExpenseId: gc.linkedExpenseId,
+    linkedGiftCardId: gc.id,
+    linkedGoalId: null,
+    goalRestoredAmount: 0,
+  };
+  if (existing) {
+    Object.assign(existing, fields);
+  } else {
+    const rid = uid();
+    txns.push(Object.assign({ id: rid }, fields));
+    gc.linkedRefundId = rid;
+  }
+}
 let editingGcTxId = null;
 let gcTxCardId = null;
 let gcTypeState = 'giftcard';
 let gcUsageState = 'both';
 let gcLogExpenseState = true; // whether saving the card logs a purchase expense
+let gcCashbackState = false;  // whether the discount is credited back to the card as a refund
 
 const GC_COLORS = ['#4F8EF7','#f060b0','#f0a860','#34C759','#b060f0','#ff5c5c','#f0d860','#888888'];
 
@@ -16158,6 +16215,24 @@ function _syncGcLogExpenseCheck() {
   }
   const wrap = document.getElementById('gcExpenseCatWrap');
   if (wrap) wrap.style.display = gcLogExpenseState ? 'block' : 'none';
+  // Cashback option only applies when a purchase expense is being logged.
+  const cbWrap = document.getElementById('gcCashbackWrap');
+  if (cbWrap) cbWrap.style.display = gcLogExpenseState ? 'flex' : 'none';
+}
+
+function toggleGcCashback() {
+  gcCashbackState = !gcCashbackState;
+  _syncGcCashbackCheck();
+  _gcRecalcDeal();
+}
+
+function _syncGcCashbackCheck() {
+  const el = document.getElementById('gcCashbackCheck');
+  if (el) {
+    el.textContent = gcCashbackState ? '✓' : '';
+    el.style.background = gcCashbackState ? 'var(--accent)' : 'var(--surface3)';
+    el.style.border = '2px solid ' + (gcCashbackState ? 'var(--accent)' : 'var(--border)');
+  }
 }
 
 function gcById(id) { return (state.giftCards||[]).find(c=>c.id===id); }
@@ -16251,7 +16326,9 @@ function openAddGiftCard() {
   _populateGcPaidWith('');
   _populateGcExpenseCat('');
   gcLogExpenseState = true;
+  gcCashbackState = false;
   _syncGcLogExpenseCheck();
+  _syncGcCashbackCheck();
   _gcRecalcDeal();
   buildColorGridFor('gcColorGrid', GC_COLORS[Math.floor(Math.random()*GC_COLORS.length)]);
   setGcType('giftcard');
@@ -16303,7 +16380,9 @@ function openEditGiftCard(id) {
   // Reflect whether this card logs an expense. Legacy cards (no flag) infer from whether
   // they already have a linked expense, so editing one never silently creates a new one.
   gcLogExpenseState = (gc.logExpense !== undefined) ? !!gc.logExpense : !!gc.linkedExpenseId;
+  gcCashbackState = !!gc.cashbackRefund;
   _syncGcLogExpenseCheck();
+  _syncGcCashbackCheck();
   _gcRecalcDeal();
   openModal('giftCardModal');
 }
@@ -16329,7 +16408,7 @@ function saveGiftCard() {
   const purchaseDate = document.getElementById('gcPurchaseDate').value || '';
   const paidWithAccountId = document.getElementById('gcPaidWith').value || '';
   const expenseCategoryId = document.getElementById('gcExpenseCat').value || '';
-  const deal = { discountPct, fee, bonusPoints, bonusProgram, source, purchaseDate, paidWithAccountId, expenseCategoryId, logExpense: gcLogExpenseState };
+  const deal = { discountPct, fee, bonusPoints, bonusProgram, source, purchaseDate, paidWithAccountId, expenseCategoryId, logExpense: gcLogExpenseState, cashbackRefund: gcCashbackState };
   // Auto icon based on type
   const icons = { giftcard:'🎁', voucher:'🎟️', promo:'🏷️', credit:'💳' };
   if (!state.giftCards) state.giftCards = [];
@@ -16341,15 +16420,19 @@ function saveGiftCard() {
     gc = { id:uid(), name, type:gcTypeState, balance, originalBalance, code, expiryDate, notes, color, usageType:gcUsageState, image, used:false, transactions:[], ...deal };
     state.giftCards.push(gc);
   }
-  if (gc) _syncGiftCardExpense(gc); // create/update/remove the linked purchase expense
+  if (gc) {
+    _syncGiftCardExpense(gc); // create/update/remove the linked purchase expense
+    _syncGiftCardRefund(gc);  // create/update/remove the linked cashback refund
+  }
   saveState(); closeModal('giftCardModal'); renderContent();
 }
 
 function deleteGiftCard() {
   if (!editingGcId) return;
   const gc = gcById(editingGcId);
-  // Remove the linked purchase expense too — no orphaned expense left behind.
+  // Remove the linked purchase expense AND its cashback refund too — no orphans left behind.
   if (gc && gc.linkedExpenseId) state.expenses = (state.expenses||[]).filter(e => e.id !== gc.linkedExpenseId);
+  if (gc && gc.linkedRefundId) state.accountTransactions = (state.accountTransactions||[]).filter(t => t.id !== gc.linkedRefundId);
   state.giftCards = (state.giftCards||[]).filter(c=>c.id!==editingGcId);
   saveState(); closeModal('giftCardModal'); renderContent();
 }

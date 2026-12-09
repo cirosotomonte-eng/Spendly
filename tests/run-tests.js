@@ -6973,6 +6973,54 @@ await check('Heat map all-time shows a time-span caption and sticky column block
   ctx.analyticsSection = 'overview'; ctx.anAllTime = false; ctx.anCycleOffset = 0;
 });
 
+
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Gift-card cashback refund + modal styling (regression) ──');
+
+await check('computeGiftCardDeal: cashback flag logs full price and sets a refund for the discount', () => {
+  const base = { originalBalance: 100, discountPct: 10, fee: 0 };
+  const off = ctx.computeGiftCardDeal({ ...base, cashbackRefund: false });
+  assertEqual(off.amountPaid, 90, 'without cashback, discount is taken off the price (pay 90)');
+  assertEqual(off.refundAmount, 0, 'without cashback there is no refund');
+  const on = ctx.computeGiftCardDeal({ ...base, cashbackRefund: true });
+  assertEqual(on.amountPaid, 100, 'with cashback you pay full price upfront (100)');
+  assertEqual(on.refundAmount, 10, 'with cashback the discount (10) becomes a refund');
+  assertEqual(on.netSaving, 10, 'net saving is unchanged either way');
+});
+
+await check('_syncGiftCardRefund links a cashback refund to the purchase, and removes it when the flag is off (no orphans)', () => {
+  ctx.state = buildMockState();
+  const gc = { id: 'gcX', name: 'Coles', type: 'giftcard', originalBalance: 100, discountPct: 10, fee: 0,
+    paidWithAccountId: 'cc1', expenseCategoryId: 'cat1', purchaseDate: ctx.todayStr(),
+    logExpense: true, cashbackRefund: true };
+  ctx.state.giftCards.push(gc);
+  ctx._syncGiftCardExpense(gc);
+  ctx._syncGiftCardRefund(gc);
+  const exp = ctx.state.expenses.find(e => e.id === gc.linkedExpenseId);
+  assertTrue(!!exp && Math.abs(exp.amount - 100) < 0.005, 'purchase expense is logged at full price (100)');
+  const ref = (ctx.state.accountTransactions || []).find(t => t.id === gc.linkedRefundId);
+  assertTrue(!!ref && ref.type === 'ccRefund' && Math.abs(ref.amount - 10) < 0.005, 'a $10 ccRefund is created');
+  assertEqual(ref.linkedExpenseId, gc.linkedExpenseId, 'refund is linked to the purchase expense');
+  assertEqual(ref.toAccountId, 'cc1', 'refund credits the paid-with card');
+  // Turn cashback off → expense drops to discounted price and the refund is removed entirely.
+  gc.cashbackRefund = false;
+  ctx._syncGiftCardExpense(gc);
+  ctx._syncGiftCardRefund(gc);
+  const exp2 = ctx.state.expenses.find(e => e.id === gc.linkedExpenseId);
+  assertTrue(!!exp2 && Math.abs(exp2.amount - 90) < 0.005, 'expense returns to the discounted price (90)');
+  assertTrue(!gc.linkedRefundId, 'linkedRefundId cleared');
+  const stray = (ctx.state.accountTransactions || []).filter(t => t.linkedGiftCardId === 'gcX');
+  assertEqual(stray.length, 0, 'no orphaned cashback refund remains for the card');
+});
+
+await check('Modal CSS: no backdrop-filter on the overlay; modal + sheet carry a consistent base font', () => {
+  const html = require('fs').readFileSync(APP_PATH, 'utf8');
+  assertTrue(!/\.modal-overlay\s*\{[^}]*backdrop-filter/.test(html),
+    '.modal-overlay must not use backdrop-filter (iOS opaque-black-box bug)');
+  assertTrue(/\.modal\s*\{[^}]*font-size/.test(html), '.modal sets an explicit base font-size');
+  assertTrue(/\.modal-sheet\s*\{[^}]*font-size/.test(html), '.modal-sheet sets an explicit base font-size');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
