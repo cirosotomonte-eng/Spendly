@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.158.0';
-const BUILD_TIME = '10 Dec 2026 8:56 AM AEDT';
+const APP_VERSION = '2.159.0';
+const BUILD_TIME = '10 Dec 2026 9:16 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -16072,6 +16072,23 @@ function computeGiftCardDeal(gc) {
   return { face, pct, discountAmount, fee, amountPaid, refundAmount, cashback, netSaving, program, baseProgram, bonusProgram, rate, basePoints, bonusPoints, totalPoints };
 }
 
+// Gift-card savings (net of fees) in total and bucketed by the purchase date's calendar
+// year. Undated cards with a deal fall under 'No date'. Only cards with an actual deal
+// (a discount or a fee) contribute to a year bucket; the total mirrors the summary headline.
+function giftCardSavings() {
+  let total = 0;
+  const byYear = {};
+  (state.giftCards || []).forEach(c => {
+    const d = computeGiftCardDeal(c);
+    total += d.netSaving;
+    if (d.discountAmount > 0.005 || d.fee > 0.005) {
+      const yr = (c.purchaseDate && /^\d{4}/.test(c.purchaseDate)) ? c.purchaseDate.slice(0, 4) : 'No date';
+      byYear[yr] = Math.round(((byYear[yr] || 0) + d.netSaving) * 100) / 100;
+    }
+  });
+  return { total: Math.round(total * 100) / 100, byYear };
+}
+
 function _populateGcPaidWith(selectedId) {
   const sel = document.getElementById('gcPaidWith');
   if (!sel) return;
@@ -16722,27 +16739,46 @@ function renderGiftCards() {
   // Savings & points earned from buying discounted gift cards (across all cards). The
   // headline is NET of purchase fees (discount − fee), so churns that pay a fee for points
   // show the true profit.
-  let _netSaved = 0, _qPts = 0, _vPts = 0, _anyDeal = false;
+  const _sav = giftCardSavings();            // { total, byYear } — net saving after fees
+  const _netSaved = _sav.total;
+  const _savedByYear = _sav.byYear;
+  let _qPts = 0, _vPts = 0, _anyDeal = false;
   allCards.forEach(c => {
     const d = computeGiftCardDeal(c);
     if (d.discountAmount > 0.005 || d.fee > 0.005 || d.totalPoints > 0) _anyDeal = true;
-    _netSaved += d.netSaving;
     // Base points earn in the card's program; bonus points in their own (may differ).
     if (d.baseProgram === 'qantas') _qPts += d.basePoints; else if (d.baseProgram === 'virgin') _vPts += d.basePoints;
     if (d.bonusProgram === 'qantas') _qPts += d.bonusPoints; else if (d.bonusProgram === 'virgin') _vPts += d.bonusPoints;
   });
-  _netSaved = Math.round(_netSaved * 100) / 100;
   if (_anyDeal) {
     const savedCol = _netSaved >= 0 ? '#34C759' : 'var(--red)';
     const savedStr = (_netSaved < 0 ? '−' : '') + fmtF(Math.abs(_netSaved));
     // Row 1: the net saving. Row 2: points, split by program.
-    const savedRow = '<div><span style="font-size:20px;font-weight:800;color:' + savedCol + '">' + savedStr + '</span> <span style="font-size:11px;color:var(--muted)">net saved</span></div>';
+    const savedRow = '<div><span style="font-size:20px;font-weight:800;color:' + savedCol + '">' + savedStr + '</span> <span style="font-size:11px;color:var(--muted)">net saved all-time</span></div>';
+    // Per-calendar-year breakdown: most recent year first, undated last.
+    const yrKeys = Object.keys(_savedByYear).sort((a, b) => (a === 'No date') - (b === 'No date') || b.localeCompare(a));
+    let yearRows = '';
+    if (yrKeys.length) {
+      yearRows = '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--surface2)">' +
+        '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:5px">By calendar year</div>' +
+        yrKeys.map(y => {
+          const v = _savedByYear[y];
+          const col = v >= 0 ? '#34C759' : 'var(--red)';
+          const vs = (v < 0 ? '−' : '') + fmtF(Math.abs(v));
+          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:13px">' +
+            '<span style="color:var(--text)">' + y + '</span>' +
+            '<span style="font-weight:700;color:' + col + '">' + vs + '</span>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+    }
     const ptsBits = [];
     if (_qPts > 0) ptsBits.push('<div style="display:flex;align-items:center;gap:6px">' + _programIcon('qantas', 18) + '<span><span style="font-size:16px;font-weight:700;color:var(--text)">' + _qPts.toLocaleString() + '</span> <span style="font-size:11px;color:var(--muted)">Qantas pts</span></span></div>');
     if (_vPts > 0) ptsBits.push('<div style="display:flex;align-items:center;gap:6px">' + _programIcon('virgin', 18) + '<span><span style="font-size:16px;font-weight:700;color:var(--text)">' + _vPts.toLocaleString() + '</span> <span style="font-size:11px;color:var(--muted)">Velocity pts</span></span></div>');
     html += '<div style="background:var(--surface);border-radius:var(--r);padding:12px 14px;margin-bottom:16px">' +
       '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:6px">💚 Savings from gift cards <span style="text-transform:none;letter-spacing:0">(after fees)</span></div>' +
       '<div>' + savedRow + '</div>' +
+      yearRows +
       (ptsBits.length ? '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;margin-top:8px;padding-top:8px;border-top:1px solid var(--surface2)">' + ptsBits.join('') + '</div>' : '') +
     '</div>';
   }

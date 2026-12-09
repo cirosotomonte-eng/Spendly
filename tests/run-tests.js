@@ -5792,7 +5792,7 @@ await check('the Wallet savings summary is net of fees (source)', () => {
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
   assertTrue(html.includes('id="gcFee"'), 'the purchase-fee field exists on the form');
   assertTrue(html.includes('id="gcBonusProgram"'), 'the bonus-program field exists on the form');
-  assertTrue(/_netSaved \+= d\.netSaving/.test(html), 'the summary totals net saving (discount − fee)');
+  assertTrue(/total \+= d\.netSaving/.test(html), 'the savings helper totals net saving (discount − fee)');
   assertTrue(/d\.bonusProgram === 'virgin'\) _vPts \+= d\.bonusPoints/.test(html), 'the summary tallies bonus points under their own program');
 });
 
@@ -7019,6 +7019,24 @@ await check('Modal CSS: no backdrop-filter on the overlay; modal + sheet carry a
     '.modal-overlay must not use backdrop-filter (iOS opaque-black-box bug)');
   assertTrue(/\.modal\s*\{[^}]*font-size/.test(html), '.modal sets an explicit base font-size');
   assertTrue(/\.modal-sheet\s*\{[^}]*font-size/.test(html), '.modal-sheet sets an explicit base font-size');
+});
+
+
+await check('giftCardSavings totals net saving and buckets it by purchase calendar year', () => {
+  ctx.state = buildMockState();
+  ctx.state.giftCards = [
+    { id: 'a', originalBalance: 100, discountPct: 10, fee: 0, purchaseDate: '2026-03-01' }, // +10 (2026)
+    { id: 'b', originalBalance: 200, discountPct: 5,  fee: 0, purchaseDate: '2026-07-04' }, // +10 (2026)
+    { id: 'c', originalBalance: 100, discountPct: 8,  fee: 3, purchaseDate: '2025-11-20' }, // +5  (2025)
+    { id: 'd', originalBalance: 50,  discountPct: 20, fee: 0 },                              // +10 (No date)
+    { id: 'e', originalBalance: 50,  discountPct: 0,  fee: 0, purchaseDate: '2024-01-01' }, // no deal → ignored
+  ];
+  const r = ctx.giftCardSavings();
+  assertEqual(r.byYear['2026'], 20, '2026 nets 10 + 10');
+  assertEqual(r.byYear['2025'], 5, '2025 nets 8% of 100 minus 3 fee');
+  assertEqual(r.byYear['No date'], 10, 'undated card with a deal buckets under No date');
+  assertTrue(!('2024' in r.byYear), 'a card with no discount/fee contributes no year bucket');
+  assertEqual(r.total, 35, 'total net saved = 10 + 10 + 5 + 10');
 });
 
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
