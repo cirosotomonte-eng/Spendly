@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.159.0';
-const BUILD_TIME = '10 Dec 2026 9:16 AM AEDT';
+const APP_VERSION = '2.160.0';
+const BUILD_TIME = '11 Dec 2026 9:45 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -177,12 +177,24 @@ async function applyUpdate() {
 }
 </script>
 <style>
+  /* Metric-matched fallback for Inter: Arial scaled to Inter's metrics so text is the right
+     (compact) size even before the web font downloads. Without this, the system fallback
+     (-apple-system) renders larger, so modals looked big on a cold open and "magically"
+     shrank once Inter finished loading a minute or two later (a font-swap jump). */
+  @font-face {
+    font-family: 'Inter Fallback';
+    src: local('Arial');
+    ascent-override: 90.44%;
+    descent-override: 22.52%;
+    line-gap-override: 0.00%;
+    size-adjust: 107.12%;
+  }
   :root {
     --bg: #0f0f0f; --surface: #1a1a1a; --surface2: #242424; --surface3: #2e2e2e;
     --border: #333; --text: #f0f0f0; --muted: #888; --accent: #4F8EF7;
     --accent-dim: rgba(79,142,247,0.12); --red: #ff5c5c; --red-dim: rgba(255,92,92,0.12);
     --orange: #f0a860; --r: 12px;
-    --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; overflow-x: hidden; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; font-feature-settings: 'cv05' 1; }
@@ -24386,7 +24398,9 @@ function checkExpiryAlerts() {
 
   const sheet = document.createElement('div');
   sheet.id = 'expiryAlertSheet';
-  sheet.style.cssText = 'position:fixed;inset:0;z-index:6000;background:rgba(0,0,0,0.75);backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center';
+  // No backdrop-filter: on iOS it paints this full-screen layer as an opaque black box over
+  // the animated header/content (the "black screen you tap away"). Plain dim + a real fade.
+  sheet.style.cssText = 'position:fixed;inset:0;z-index:6000;background:rgba(0,0,0,0.72);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity 0.2s';
 
   let rows = '';
 

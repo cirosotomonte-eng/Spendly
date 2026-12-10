@@ -7039,6 +7039,26 @@ await check('giftCardSavings totals net saving and buckets it by purchase calend
   assertEqual(r.total, 35, 'total net saved = 10 + 10 + 5 + 10');
 });
 
+
+await check('No full-screen overlay uses backdrop-filter (iOS black-box bug): expiry alert sheet + modal overlay', () => {
+  const html = require('fs').readFileSync(APP_PATH, 'utf8');
+  // The hand-built expiry alert sheet (fires on launch) must not blur the backdrop.
+  const m = html.match(/expiryAlertSheet[\s\S]{0,400}?cssText\s*=\s*'([^']*)'/);
+  assertTrue(!!m, 'found the expiry alert sheet cssText');
+  assertTrue(!/backdrop-filter/.test(m[1]), 'expiry alert sheet must not use backdrop-filter');
+  assertTrue(/position:fixed;inset:0/.test(m[1]), 'sheet is a full-screen fixed layer (sanity)');
+  // And the CSS modal overlay (from earlier fix) stays blur-free.
+  assertTrue(!/\.modal-overlay\s*\{[^}]*backdrop-filter/.test(html), '.modal-overlay stays blur-free');
+});
+
+await check('Inter has a metric-matched fallback so modal text does not jump size while the web font loads', () => {
+  const html = require('fs').readFileSync(APP_PATH, 'utf8');
+  const ff = html.match(/@font-face\s*\{[^}]*Inter Fallback[^}]*\}/);
+  assertTrue(!!ff, "an 'Inter Fallback' @font-face is defined");
+  assertTrue(/size-adjust/.test(ff[0]), 'the fallback uses size-adjust to match Inter metrics');
+  assertTrue(/--font:\s*'Inter',\s*'Inter Fallback'/.test(html), "the font stack lists 'Inter Fallback' right after Inter");
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
