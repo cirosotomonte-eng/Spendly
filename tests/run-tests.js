@@ -7059,6 +7059,66 @@ await check('Inter has a metric-matched fallback so modal text does not jump siz
   assertTrue(/--font:\s*'Inter',\s*'Inter Fallback'/.test(html), "the font stack lists 'Inter Fallback' right after Inter");
 });
 
+
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Gift-card balance: overspend guard + mark-used-at-zero (regression) ──');
+
+function _gcTestSetup() {
+  ctx.state = buildMockState();
+  ctx.saveState = function () {};
+  ctx.renderContent = function () {};
+  ctx.showToast = function () {};
+  ctx.loadGiftCardOffers = function () {};
+}
+function _gcLog(amount) {
+  ctx.document.getElementById('gcTxAmt').value = String(amount);
+  ctx.document.getElementById('gcTxDate').value = ctx.todayStr();
+  ctx.saveGcTx();
+}
+
+await check('Logging a purchase larger than the remaining balance is blocked', () => {
+  _gcTestSetup();
+  ctx.state.giftCards = [{ id: 'g1', name: 'Coles', type: 'giftcard', balance: 50, originalBalance: 50, transactions: [] }];
+  ctx.openAddGcTx('g1');
+  _gcLog(60); // > 50
+  const g = ctx.state.giftCards[0];
+  assertEqual(g.balance, 50, 'balance unchanged when the purchase exceeds the balance');
+  assertEqual(g.transactions.length, 0, 'no transaction is recorded for a blocked overspend');
+});
+
+await check('Spending a card down to $0 marks it used; exact-remaining is allowed', () => {
+  _gcTestSetup();
+  ctx.state.giftCards = [{ id: 'g1', name: 'Coles', type: 'giftcard', balance: 50, originalBalance: 50, transactions: [] }];
+  const g = ctx.state.giftCards[0];
+  ctx.openAddGcTx('g1'); _gcLog(20);
+  assertEqual(g.balance, 30, 'balance reduced by the purchase');
+  assertTrue(!g.used, 'card with balance left is not marked used');
+  ctx.openAddGcTx('g1'); _gcLog(30); // exact remaining
+  assertEqual(g.balance, 0, 'exact-remaining purchase is allowed and zeroes the balance');
+  assertTrue(g.used, 'card at $0 is marked used');
+});
+
+await check('Existing zero-balance cards are marked used on render', () => {
+  _gcTestSetup();
+  ctx.localStorage.setItem('spendly_lock_skipped', '1');
+  ctx.state.giftCards = [{ id: 'z', name: 'Spent', type: 'giftcard', balance: 0, originalBalance: 50, transactions: [] }];
+  ctx.renderGiftCards();
+  assertTrue(ctx.state.giftCards[0].used, 'a $0 card is auto-marked used');
+});
+
+await check('Editing a purchase: overspend blocked, and freeing the card un-marks it used', () => {
+  _gcTestSetup();
+  ctx.state.giftCards = [{ id: 'g', name: 'JB', type: 'giftcard', balance: 0, originalBalance: 100, used: true,
+    transactions: [{ id: 't1', amount: 100, desc: '', date: ctx.todayStr() }] }];
+  const g = ctx.state.giftCards[0];
+  ctx.openEditGcTx('g', 't1'); _gcLog(60); // frees 40 back
+  assertEqual(g.balance, 40, 'editing the purchase down restores balance');
+  assertTrue(!g.used, 'card with balance again is no longer marked used');
+  ctx.openEditGcTx('g', 't1'); _gcLog(200); // available = 40 + 60 = 100 < 200
+  assertEqual(g.balance, 40, 'edit beyond available is blocked, balance unchanged');
+  assertEqual(g.transactions.find(t => t.id === 't1').amount, 60, 'blocked edit leaves the transaction unchanged');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
