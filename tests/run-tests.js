@@ -7040,14 +7040,17 @@ await check('giftCardSavings totals net saving and buckets it by purchase calend
 });
 
 
-await check('No full-screen overlay uses backdrop-filter (iOS black-box bug): expiry alert sheet + modal overlay', () => {
+await check('Expiry alert uses the standard modal-overlay (panel slides into view, blur-free)', () => {
   const html = require('fs').readFileSync(APP_PATH, 'utf8');
-  // The hand-built expiry alert sheet (fires on launch) must not blur the backdrop.
-  const m = html.match(/expiryAlertSheet[\s\S]{0,400}?cssText\s*=\s*'([^']*)'/);
-  assertTrue(!!m, 'found the expiry alert sheet cssText');
-  assertTrue(!/backdrop-filter/.test(m[1]), 'expiry alert sheet must not use backdrop-filter');
-  assertTrue(/position:fixed;inset:0/.test(m[1]), 'sheet is a full-screen fixed layer (sanity)');
-  // And the CSS modal overlay (from earlier fix) stays blur-free.
+  // The expiry alert must be a real .modal-overlay so its class="modal" panel slides up via
+  // `.modal-overlay.open .modal`; as a hand-built <div> the panel stayed translateY(100%)
+  // off-screen and only the dim backdrop showed (the "black overlay on launch").
+  const seg = html.match(/sheet\.id = 'expiryAlertSheet';[\s\S]{0,4000}?sheet\.classList\.add\('open'\)/);
+  assertTrue(!!seg, 'found the expiry alert sheet construction');
+  assertTrue(/sheet\.className = 'modal-overlay'/.test(seg[0]), 'expiry alert sheet is a .modal-overlay');
+  assertTrue(/sheet\.classList\.add\('open'\)/.test(seg[0]), 'it is shown by adding .open (slides the panel up)');
+  assertTrue(!/z-index:6000|backdrop-filter/.test(seg[0]), 'no leftover off-screen/blurred custom sheet');
+  // The CSS modal overlay (earlier fix) stays blur-free.
   assertTrue(!/\.modal-overlay\s*\{[^}]*backdrop-filter/.test(html), '.modal-overlay stays blur-free');
 });
 

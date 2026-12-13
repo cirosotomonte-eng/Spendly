@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.161.0';
-const BUILD_TIME = '11 Dec 2026 9:55 AM AEDT';
+const APP_VERSION = '2.162.0';
+const BUILD_TIME = '13 Dec 2026 3:12 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -24414,9 +24414,12 @@ function checkExpiryAlerts() {
 
   const sheet = document.createElement('div');
   sheet.id = 'expiryAlertSheet';
-  // No backdrop-filter: on iOS it paints this full-screen layer as an opaque black box over
-  // the animated header/content (the "black screen you tap away"). Plain dim + a real fade.
-  sheet.style.cssText = 'position:fixed;inset:0;z-index:6000;background:rgba(0,0,0,0.72);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity 0.2s';
+  // Use the standard modal-overlay. As a hand-built <div> its inner class="modal" panel kept
+  // the default transform: translateY(100%) — nothing un-translated it (initModalSwipeDown and
+  // the .modal-overlay.open .modal slide-in rule only apply to real overlays), so ONLY the dim
+  // backdrop showed: the "black overlay on launch". The overlay class also gives the blur-free
+  // dim and swipe-to-dismiss for free.
+  sheet.className = 'modal-overlay';
 
   let rows = '';
 
@@ -24464,7 +24467,7 @@ function checkExpiryAlerts() {
 
   sheet.addEventListener('click', e => { if (e.target===sheet) dismissExpiryAlert(alertKey); });
   document.body.appendChild(sheet);
-  requestAnimationFrame(() => sheet.style.opacity = '1');
+  requestAnimationFrame(() => sheet.classList.add('open'));
   setTimeout(() => initModalSwipeDown(), 100);
 }
 
