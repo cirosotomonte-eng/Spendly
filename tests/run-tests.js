@@ -7122,6 +7122,41 @@ await check('Editing a purchase: overspend blocked, and freeing the card un-mark
   assertEqual(g.transactions.find(t => t.id === 't1').amount, 60, 'blocked edit leaves the transaction unchanged');
 });
 
+
+await check('Expiry alert cadence: weekly normally, daily once a card is within 5 days of expiry', () => {
+  const SHOWN = 'spendly_expiry_lastshown', DISM = 'spendly_expiry_dismissed';
+  ctx.state = buildMockState();
+  ctx.initModalSwipeDown = function () {};
+  const today = ctx.todayStr();
+
+  // Weekly card (20 days out), never shown → surfaces (records lastShown = today).
+  ctx.state.giftCards = [{ id: 'c1', name: 'Far', type: 'giftcard', balance: 50, used: false, expiryDate: addDays(today, 20) }];
+  ctx.localStorage.removeItem(SHOWN); ctx.localStorage.removeItem(DISM);
+  ctx.checkExpiryAlerts();
+  assertEqual(ctx.localStorage.getItem(SHOWN), today, 'weekly: surfaces when never shown before');
+
+  // Weekly, shown 3 days ago → stays silent (under 7 days).
+  ctx.localStorage.setItem(SHOWN, addDays(today, -3)); ctx.localStorage.removeItem(DISM);
+  ctx.checkExpiryAlerts();
+  assertEqual(ctx.localStorage.getItem(SHOWN), addDays(today, -3), 'weekly: silent within 7 days of last shown');
+
+  // Weekly, shown 8 days ago → surfaces again.
+  ctx.localStorage.setItem(SHOWN, addDays(today, -8)); ctx.localStorage.removeItem(DISM);
+  ctx.checkExpiryAlerts();
+  assertEqual(ctx.localStorage.getItem(SHOWN), today, 'weekly: surfaces again after 7 days');
+
+  // Card within 5 days (3 days out), shown just yesterday → still surfaces (daily cadence).
+  ctx.state.giftCards = [{ id: 'c2', name: 'Soon', type: 'giftcard', balance: 50, used: false, expiryDate: addDays(today, 3) }];
+  ctx.localStorage.setItem(SHOWN, addDays(today, -1)); ctx.localStorage.removeItem(DISM);
+  ctx.checkExpiryAlerts();
+  assertEqual(ctx.localStorage.getItem(SHOWN), today, 'daily within 5 days: surfaces again the next day');
+
+  // Daily card, already shown today → not surfaced twice the same day (no throw, stays today).
+  ctx.localStorage.setItem(SHOWN, today); ctx.localStorage.removeItem(DISM);
+  ctx.checkExpiryAlerts();
+  assertEqual(ctx.localStorage.getItem(SHOWN), today, 'daily: not shown twice in one day');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');

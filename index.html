@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.162.0';
-const BUILD_TIME = '13 Dec 2026 3:12 PM AEDT';
+const APP_VERSION = '2.163.0';
+const BUILD_TIME = '13 Dec 2026 3:17 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -24408,6 +24408,17 @@ function checkExpiryAlerts() {
 
   if (dismissed[alertKey] === todayStr2) return;
 
+  // Cadence: surface at most once a week, but every day once the nearest card is within 5 days
+  // of expiry (or already expired). "Dismiss for today" above still silences it for the day.
+  const SHOWN_KEY = 'spendly_expiry_lastshown';
+  const minDays = Math.min.apply(null, [...expired, ...urgent, ...warning].map(x => x.days));
+  const daily = minDays <= 5;
+  const lastShown = localStorage.getItem(SHOWN_KEY);
+  if (lastShown) {
+    const daysSince = Math.round((today - new Date(lastShown + 'T00:00:00')) / 86400000);
+    if (daysSince < (daily ? 1 : 7)) return;
+  }
+
   // Build alert sheet
   let existing = document.getElementById('expiryAlertSheet');
   if (existing) existing.remove();
@@ -24467,6 +24478,7 @@ function checkExpiryAlerts() {
 
   sheet.addEventListener('click', e => { if (e.target===sheet) dismissExpiryAlert(alertKey); });
   document.body.appendChild(sheet);
+  localStorage.setItem(SHOWN_KEY, todayStr2); // record it was surfaced today (drives the cadence)
   requestAnimationFrame(() => sheet.classList.add('open'));
   setTimeout(() => initModalSwipeDown(), 100);
 }
