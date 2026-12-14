@@ -6041,16 +6041,18 @@ await check('marking a gift card used stamps a date; un-marking clears it; re-ma
   assertTrue(gc.used === false && !gc.usedDate, 'un-marking clears the used date');
 });
 
-await check('used gift cards sort most-recently-used first, undated ones last', () => {
+await check('used (exhausted) gift cards are sorted alphabetically by name', () => {
+  // Superseded by the user's "store cards A→Z" request: every section, including the used
+  // one, is now ordered by name rather than by usedDate.
   const cards = [
-    { id: 'a', used: true, expired: false, usedDate: '2026-11-10T00:00:00Z' },
-    { id: 'b', used: true, expired: false, usedDate: '2026-11-15T00:00:00Z' },
-    { id: 'c', used: true, expired: false }, // legacy, no usedDate
+    { id: 'a', name: 'Zara',  used: true, expired: false },
+    { id: 'b', name: 'apple', used: true, expired: false },
+    { id: 'c', name: 'Coles', used: true, expired: false },
   ];
-  const exhausted = cards.filter(c => c.used && !c.expired).sort((a,b) => (b.usedDate||'').localeCompare(a.usedDate||''));
-  assertEqual(exhausted.map(c => c.id).join(','), 'b,a,c', 'newest-used at the top, undated at the bottom');
+  const exhausted = cards.filter(c => c.used && !c.expired).sort(ctx._gcByName);
+  assertEqual(exhausted.map(c => c.name).join(','), 'apple,Coles,Zara', 'used section is alphabetical A→Z');
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
-  assertTrue(/c\.used && !c\.expired\)\.sort\(\(a,b\) => \(b\.usedDate\|\|''\)\.localeCompare\(a\.usedDate\|\|''\)\)/.test(html), 'renderGiftCards sorts the used section by usedDate');
+  assertTrue(/c=>c\.used && !c\.expired\)\.sort\(_gcByName\)/.test(html), 'renderGiftCards sorts the used section with _gcByName');
 });
 
 await check('the app opens on the Home (dashboard) tab, not Spend', () => {
@@ -7155,6 +7157,29 @@ await check('Expiry alert cadence: weekly normally, daily once a card is within 
   ctx.localStorage.setItem(SHOWN, today); ctx.localStorage.removeItem(DISM);
   ctx.checkExpiryAlerts();
   assertEqual(ctx.localStorage.getItem(SHOWN), today, 'daily: not shown twice in one day');
+});
+
+
+await check('Gift cards sort A→Z by name (case-insensitive, natural number order)', () => {
+  const arr = [{name:'Coles'},{name:'apple'},{name:'Big W'},{name:'Coles 10'},{name:'Coles 2'}];
+  const names = arr.slice().sort(ctx._gcByName).map(c => c.name);
+  assertEqual(names.join('|'), 'apple|Big W|Coles|Coles 2|Coles 10', 'alphabetical ascending, case-insensitive, numeric-aware');
+});
+
+await check('Wallet renders active cards in alphabetical order', () => {
+  ctx.state = buildMockState();
+  ctx.localStorage.setItem('spendly_lock_skipped', '1');
+  ctx.loadGiftCardOffers = function () {};
+  ctx.state.giftCards = [
+    { id: 'z', name: 'Zara',  type: 'giftcard', balance: 10, used: false },
+    { id: 'a', name: 'apple', type: 'giftcard', balance: 10, used: false },
+    { id: 'c', name: 'Coles', type: 'giftcard', balance: 10, used: false },
+  ];
+  ctx.renderGiftCards();
+  const html = ctx.document.getElementById('content').innerHTML || '';
+  const ia = html.indexOf('apple'), ic = html.indexOf('Coles'), iz = html.indexOf('Zara');
+  assertTrue(ia > -1 && ic > -1 && iz > -1, 'all card names rendered');
+  assertTrue(ia < ic && ic < iz, 'cards appear A→Z (apple < Coles < Zara)');
 });
 
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);

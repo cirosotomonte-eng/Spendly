@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.163.0';
-const BUILD_TIME = '13 Dec 2026 3:17 PM AEDT';
+const APP_VERSION = '2.164.0';
+const BUILD_TIME = '14 Dec 2026 12:05 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -16084,6 +16084,12 @@ function computeGiftCardDeal(gc) {
   return { face, pct, discountAmount, fee, amountPaid, refundAmount, cashback, netSaving, program, baseProgram, bonusProgram, rate, basePoints, bonusPoints, totalPoints };
 }
 
+// Case-insensitive A→Z comparator for gift cards by store/brand name (natural number order,
+// so "Coles 2" sorts after "Coles 10" sensibly). Used for both display and stored order.
+function _gcByName(a, b) {
+  return (a.name || '').localeCompare((b.name || ''), undefined, { sensitivity: 'base', numeric: true });
+}
+
 // Gift-card savings (net of fees) in total and bucketed by the purchase date's calendar
 // year. Undated cards with a deal fall under 'No date'. Only cards with an actual deal
 // (a discount or a fee) contribute to a year bucket; the total mirrors the summary headline.
@@ -16453,6 +16459,7 @@ function saveGiftCard() {
     _syncGiftCardExpense(gc); // create/update/remove the linked purchase expense
     _syncGiftCardRefund(gc);  // create/update/remove the linked cashback refund
   }
+  if (state.giftCards) state.giftCards.sort(_gcByName); // keep the stored list alphabetical
   saveState(); closeModal('giftCardModal'); renderContent();
 }
 
@@ -16734,17 +16741,11 @@ function renderGiftCards() {
     }
   });
 
-  // Sort: active first (by expiry urgency), then used
-  const active = cards.filter(c=>!c.used).sort((a,b) => {
-    const dA = a.expiryDate ? new Date(a.expiryDate+'T00:00:00') - today : Infinity;
-    const dB = b.expiryDate ? new Date(b.expiryDate+'T00:00:00') - today : Infinity;
-    return dA - dB;
-  });
-  // Split used into exhausted (balance=0, fully used) and expired (had balance but expired).
-  // Exhausted cards are ordered by when they were marked used, most recent at the top;
-  // legacy used cards without a usedDate fall to the bottom of the section.
-  const exhausted = cards.filter(c=>c.used && !c.expired).sort((a,b) => (b.usedDate||'').localeCompare(a.usedDate||''));
-  const expired   = cards.filter(c=>c.used && c.expired);
+  // Order every section alphabetically (A→Z) by store/brand name; keep the active vs used
+  // split so spent/expired cards don't intermingle with active ones.
+  const active    = cards.filter(c=>!c.used).sort(_gcByName);
+  const exhausted = cards.filter(c=>c.used && !c.expired).sort(_gcByName);
+  const expired   = cards.filter(c=>c.used && c.expired).sort(_gcByName);
   const used = [...exhausted, ...expired]; // keep for backward compat
 
   // Summary (always based on all cards, not filtered)
