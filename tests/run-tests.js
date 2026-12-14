@@ -7182,6 +7182,48 @@ await check('Wallet renders active cards in alphabetical order', () => {
   assertTrue(ia < ic && ic < iz, 'cards appear A→Z (apple < Coles < Zara)');
 });
 
+
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Wallet: "Where you buy from" grouped by card name (regression) ──');
+
+await check('giftCardsBySource groups by name, newest purchase first, newest group first, sums savings', () => {
+  ctx.state = buildMockState();
+  ctx.state.giftCards = [
+    { id: '1', name: 'Priceline', source: 'QantasShopping', purchaseDate: '2026-12-10', originalBalance: 100, discountPct: 10, fee: 0 },
+    { id: '2', name: 'Priceline', source: 'ShopBack',       purchaseDate: '2026-06-01', originalBalance: 50,  discountPct: 8,  fee: 0 },
+    { id: '3', name: 'Coles',     source: 'Cashrewards',    purchaseDate: '2026-11-01', originalBalance: 100, discountPct: 5,  fee: 0 },
+    { id: '4', name: 'NoSrc',     source: '',               purchaseDate: '2026-12-14', originalBalance: 100, discountPct: 5,  fee: 0 },
+  ];
+  const g = ctx.giftCardsBySource();
+  assertEqual(g.length, 2, 'only sourced purchases, grouped by name (NoSrc excluded)');
+  assertEqual(g[0].name, 'Priceline', 'group with the most-recent purchase comes first');
+  assertEqual(g[0].purchases.length, 2, 'both Priceline buys are grouped by name');
+  assertEqual(g[0].purchases[0].source, 'QantasShopping', 'newest purchase (10 Dec) is shown first');
+  assertEqual(g[0].purchases[1].source, 'ShopBack', 'older purchase follows');
+  assertEqual(g[0].total, 14, 'group savings total = 10 + 4');
+  assertEqual(g[1].name, 'Coles', 'the older group comes second');
+});
+
+await check('Wallet renders "Where you buy from": recent source shown, history revealed on expand', () => {
+  ctx.state = buildMockState();
+  ctx.localStorage.setItem('spendly_lock_skipped', '1');
+  ctx.loadGiftCardOffers = function () {};
+  ctx.state.giftCards = [
+    { id: '1', name: 'Priceline', source: 'QantasShopping', purchaseDate: '2026-12-10', balance: 100, originalBalance: 100, discountPct: 10, fee: 0, used: false },
+    { id: '2', name: 'Priceline', source: 'ShopBack',       purchaseDate: '2026-06-01', balance: 50,  originalBalance: 50,  discountPct: 8,  fee: 0, used: false },
+  ];
+  ctx.renderGiftCards();
+  let html = ctx.document.getElementById('content').innerHTML || '';
+  assertTrue(html.includes('Where you buy from'), 'the section renders');
+  assertTrue(html.includes('QantasShopping'), 'the most-recent source is shown');
+  // The expanded history lives in a uniquely-styled block, present only when a row is open.
+  assertTrue(!html.includes('padding:0 0 8px 22px'), 'history is collapsed by default');
+  ctx.toggleGcSourceGroup(encodeURIComponent('priceline')); // expands + re-renders
+  html = ctx.document.getElementById('content').innerHTML || '';
+  assertTrue(html.includes('padding:0 0 8px 22px'), 'expanding the row reveals the history block');
+  ctx.toggleGcSourceGroup(encodeURIComponent('priceline')); // collapse again (leave clean state)
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');

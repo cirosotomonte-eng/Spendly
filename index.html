@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.164.0';
-const BUILD_TIME = '14 Dec 2026 12:05 PM AEDT';
+const APP_VERSION = '2.165.0';
+const BUILD_TIME = '15 Dec 2026 8:19 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -16107,6 +16107,37 @@ function giftCardSavings() {
   return { total: Math.round(total * 100) / 100, byYear };
 }
 
+// Group gift-card purchases by store/brand NAME to answer "where do I buy each card, and how
+// much did I save?". Each group holds its purchases (source = where bought, date, net saving),
+// newest purchase first; groups are ordered by their most-recent purchase date (newest first).
+// Only purchases with a recorded source are included — the section is about where you bought.
+function giftCardsBySource() {
+  const groups = {};
+  (state.giftCards || []).forEach(gc => {
+    const src = (gc.source || '').trim();
+    if (!src) return;
+    const key = (gc.name || '').trim().toLowerCase();
+    if (!groups[key]) groups[key] = { key, name: (gc.name || '').trim() || 'Unnamed', purchases: [] };
+    groups[key].purchases.push({ source: src, date: gc.purchaseDate || '', savings: computeGiftCardDeal(gc).netSaving });
+  });
+  const arr = Object.values(groups).map(g => {
+    g.purchases.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    g.recency = g.purchases.length ? g.purchases[0].date : '';
+    g.total = Math.round(g.purchases.reduce((s, p) => s + p.savings, 0) * 100) / 100;
+    return g;
+  });
+  arr.sort((a, b) => (b.recency || '').localeCompare(a.recency || '') || _gcByName(a, b));
+  return arr;
+}
+
+let _gcSourceExpanded = new Set(); // group keys (lowercased name) whose source history is open
+function toggleGcSourceGroup(encodedKey) {
+  const key = decodeURIComponent(encodedKey);
+  if (_gcSourceExpanded.has(key)) _gcSourceExpanded.delete(key);
+  else _gcSourceExpanded.add(key);
+  renderGiftCards();
+}
+
 function _populateGcPaidWith(selectedId) {
   const sel = document.getElementById('gcPaidWith');
   if (!sel) return;
@@ -16809,6 +16840,49 @@ function renderGiftCards() {
       '<div>' + savedRow + '</div>' +
       yearRows +
       (ptsBits.length ? '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;margin-top:8px;padding-top:8px;border-top:1px solid var(--surface2)">' + ptsBits.join('') + '</div>' : '') +
+    '</div>';
+  }
+
+  // ── Where you buy from — grouped by card name, newest purchase first, expand for history ──
+  const _srcGroups = giftCardsBySource();
+  if (_srcGroups.length) {
+    const savingsChip = (v) => {
+      if (v > 0.005)  return '<span style="font-weight:700;color:#34C759">' + fmtF(v) + '</span>';
+      if (v < -0.005) return '<span style="font-weight:700;color:var(--red)">−' + fmtF(Math.abs(v)) + '</span>';
+      return '<span style="color:var(--muted)">' + fmtF(0) + '</span>';
+    };
+    const dateStr = (d) => d ? fmtDateAU(d) : 'No date';
+    html += '<div style="background:var(--surface);border-radius:var(--r);padding:12px 14px;margin-bottom:16px">' +
+      '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:8px">🛒 Where you buy from</div>' +
+      _srcGroups.map(g => {
+        const recent = g.purchases[0];
+        const others = g.purchases.slice(1);
+        const canExpand = others.length > 0;
+        const expanded = _gcSourceExpanded.has(g.key);
+        const chevron = canExpand
+          ? '<span style="display:inline-block;width:14px;color:var(--muted);transition:transform 0.15s;transform:rotate(' + (expanded ? '90' : '0') + 'deg)">▸</span>'
+          : '<span style="display:inline-block;width:14px"></span>';
+        let block = '<div style="border-top:1px solid var(--surface2)">' +
+          '<div style="display:flex;align-items:center;gap:8px;padding:9px 0;' + (canExpand ? 'cursor:pointer' : '') + '"' +
+            (canExpand ? ' onclick="toggleGcSourceGroup(\'' + encodeURIComponent(g.key) + '\')"' : '') + '>' +
+            chevron +
+            '<div style="flex:1;min-width:0">' +
+              '<div style="font-size:14px;font-weight:700;color:var(--text)">' + g.name + (canExpand ? ' <span style="font-size:11px;font-weight:500;color:var(--muted)">· ' + g.purchases.length + ' buys</span>' : '') + '</div>' +
+              '<div style="font-size:11px;color:var(--muted);margin-top:1px">from <strong style="color:var(--text)">' + recent.source + '</strong> · ' + dateStr(recent.date) + '</div>' +
+            '</div>' +
+            '<div style="text-align:right;flex-shrink:0;font-size:13px">' + savingsChip(recent.savings) + '</div>' +
+          '</div>';
+        if (canExpand && expanded) {
+          block += '<div style="padding:0 0 8px 22px">' +
+            others.map(p => '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px">' +
+              '<span style="color:var(--muted)">from <strong style="color:var(--text)">' + p.source + '</strong> · ' + dateStr(p.date) + '</span>' +
+              '<span style="font-size:12px">' + savingsChip(p.savings) + '</span>' +
+            '</div>').join('') +
+          '</div>';
+        }
+        block += '</div>';
+        return block;
+      }).join('') +
     '</div>';
   }
 
