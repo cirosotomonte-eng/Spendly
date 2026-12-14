@@ -7186,22 +7186,25 @@ await check('Wallet renders active cards in alphabetical order', () => {
 // ─────────────────────────────────────────────────────────────────────────
 console.log('\n── Wallet: "Where you buy from" grouped by card name (regression) ──');
 
-await check('giftCardsBySource groups by name, newest purchase first, newest group first, sums savings', () => {
+await check('giftCardsBySource groups by name; includes active, used, expired, and sourceless purchases', () => {
   ctx.state = buildMockState();
   ctx.state.giftCards = [
-    { id: '1', name: 'Priceline', source: 'QantasShopping', purchaseDate: '2026-12-10', originalBalance: 100, discountPct: 10, fee: 0 },
-    { id: '2', name: 'Priceline', source: 'ShopBack',       purchaseDate: '2026-06-01', originalBalance: 50,  discountPct: 8,  fee: 0 },
-    { id: '3', name: 'Coles',     source: 'Cashrewards',    purchaseDate: '2026-11-01', originalBalance: 100, discountPct: 5,  fee: 0 },
-    { id: '4', name: 'NoSrc',     source: '',               purchaseDate: '2026-12-14', originalBalance: 100, discountPct: 5,  fee: 0 },
+    { id: '1', name: 'Priceline', source: 'QantasShopping', purchaseDate: '2026-12-10', originalBalance: 100, discountPct: 10, fee: 0, used: false },
+    { id: '2', name: 'Priceline', source: 'ShopBack',       purchaseDate: '2026-06-01', originalBalance: 50,  discountPct: 8,  fee: 0, used: true },               // used
+    { id: '3', name: 'Coles',     source: 'Cashrewards',    purchaseDate: '2026-11-01', originalBalance: 100, discountPct: 5,  fee: 0, used: true, expired: true }, // expired
+    { id: '5', name: 'Target',    source: '',               purchaseDate: '2026-10-01', originalBalance: 100, discountPct: 5,  fee: 0 },                            // no source, but dated+deal
+    { id: '4', name: 'JB',        source: '',               purchaseDate: '',           originalBalance: 0,   discountPct: 0,  fee: 0 },                            // no purchase info → excluded
   ];
   const g = ctx.giftCardsBySource();
-  assertEqual(g.length, 2, 'only sourced purchases, grouped by name (NoSrc excluded)');
-  assertEqual(g[0].name, 'Priceline', 'group with the most-recent purchase comes first');
-  assertEqual(g[0].purchases.length, 2, 'both Priceline buys are grouped by name');
-  assertEqual(g[0].purchases[0].source, 'QantasShopping', 'newest purchase (10 Dec) is shown first');
-  assertEqual(g[0].purchases[1].source, 'ShopBack', 'older purchase follows');
-  assertEqual(g[0].total, 14, 'group savings total = 10 + 4');
-  assertEqual(g[1].name, 'Coles', 'the older group comes second');
+  const names = g.map(x => x.name);
+  assertEqual(g.length, 3, 'Priceline, Coles, Target included; JB (no source/date/deal) excluded');
+  assertEqual(g[0].name, 'Priceline', 'group with the most-recent purchase (10 Dec) comes first');
+  assertEqual(g[0].purchases.length, 2, 'active + used purchases grouped under the same name');
+  assertEqual(g[0].purchases[0].source, 'QantasShopping', 'newest purchase shown first');
+  assertEqual(g[0].total, 14, 'group savings total = 10 + 4 (used card still counts)');
+  assertTrue(names.includes('Coles'), 'an expired card still appears');
+  assertTrue(names.includes('Target'), 'a purchase with no source still appears (shown as Not recorded)');
+  assertEqual(g.find(x => x.name === 'Target').purchases[0].source, '', 'missing source left blank for the UI to label');
 });
 
 await check('Wallet renders "Where you buy from": recent source shown, history revealed on expand', () => {

@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.165.0';
-const BUILD_TIME = '15 Dec 2026 8:19 AM AEDT';
+const APP_VERSION = '2.166.0';
+const BUILD_TIME = '15 Dec 2026 8:29 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -16114,11 +16114,16 @@ function giftCardSavings() {
 function giftCardsBySource() {
   const groups = {};
   (state.giftCards || []).forEach(gc => {
+    // Include every real purchase — active, used or expired — identified by having a source,
+    // a purchase date, or a deal (discount/fee). The source may be blank (shown as "Not
+    // recorded"); used/expired status never excludes a card here.
     const src = (gc.source || '').trim();
-    if (!src) return;
+    const d = computeGiftCardDeal(gc);
+    const isPurchase = src || gc.purchaseDate || d.discountAmount > 0.005 || d.fee > 0.005;
+    if (!isPurchase) return;
     const key = (gc.name || '').trim().toLowerCase();
     if (!groups[key]) groups[key] = { key, name: (gc.name || '').trim() || 'Unnamed', purchases: [] };
-    groups[key].purchases.push({ source: src, date: gc.purchaseDate || '', savings: computeGiftCardDeal(gc).netSaving });
+    groups[key].purchases.push({ source: src, date: gc.purchaseDate || '', savings: d.netSaving });
   });
   const arr = Object.values(groups).map(g => {
     g.purchases.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -16868,14 +16873,14 @@ function renderGiftCards() {
             chevron +
             '<div style="flex:1;min-width:0">' +
               '<div style="font-size:14px;font-weight:700;color:var(--text)">' + g.name + (canExpand ? ' <span style="font-size:11px;font-weight:500;color:var(--muted)">· ' + g.purchases.length + ' buys</span>' : '') + '</div>' +
-              '<div style="font-size:11px;color:var(--muted);margin-top:1px">from <strong style="color:var(--text)">' + recent.source + '</strong> · ' + dateStr(recent.date) + '</div>' +
+              '<div style="font-size:11px;color:var(--muted);margin-top:1px">from <strong style="color:var(--text)">' + (recent.source || 'Not recorded') + '</strong> · ' + dateStr(recent.date) + '</div>' +
             '</div>' +
             '<div style="text-align:right;flex-shrink:0;font-size:13px">' + savingsChip(recent.savings) + '</div>' +
           '</div>';
         if (canExpand && expanded) {
           block += '<div style="padding:0 0 8px 22px">' +
             others.map(p => '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:12px">' +
-              '<span style="color:var(--muted)">from <strong style="color:var(--text)">' + p.source + '</strong> · ' + dateStr(p.date) + '</span>' +
+              '<span style="color:var(--muted)">from <strong style="color:var(--text)">' + (p.source || 'Not recorded') + '</strong> · ' + dateStr(p.date) + '</span>' +
               '<span style="font-size:12px">' + savingsChip(p.savings) + '</span>' +
             '</div>').join('') +
           '</div>';
