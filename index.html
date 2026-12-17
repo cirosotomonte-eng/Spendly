@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.166.0';
-const BUILD_TIME = '15 Dec 2026 8:29 AM AEDT';
+const APP_VERSION = '2.167.0';
+const BUILD_TIME = '18 Dec 2026 10:02 AM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -9941,7 +9941,15 @@ function closeModal(id) {
   }
 }
 function openModal(id) {
-  document.getElementById(id).classList.add('open');
+  const o = document.getElementById(id);
+  if (!o) return;
+  // The statement-reconciliation review is a full-screen layer at z-index 99996. A modal
+  // opened from it (e.g. "Record as refund") sits at the default z-index 100 and would open
+  // HIDDEN behind the review — the bug where the refund sheet "did nothing" and only appeared
+  // after the statement was closed. When that takeover is on screen, lift this modal above it;
+  // otherwise keep the normal stacking so pickers/sheets still layer correctly.
+  o.style.zIndex = document.getElementById('reconcileReviewScreen') ? '99997' : '';
+  o.classList.add('open');
   setTimeout(initModalSwipeDown, 50);
 }
 document.querySelectorAll('.modal-overlay').forEach(o => {
@@ -19667,7 +19675,11 @@ function renderReconciliationReview() {
 
   function sectionHeader(key, icon, label, count, color) {
     const isCollapsed = !!collapsed[key];
-    return '<div onclick="toggleReconcileSection(\'' + key + '\')" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--surface);border-radius:var(--r);cursor:pointer;margin-bottom:' + (isCollapsed ? '10' : '0') + 'px">' +
+    // Collapsed: a standalone pill (all corners rounded). Expanded: round only the TOP corners
+    // so the header sits flush on the body below as one continuous card — no rounded bottom
+    // corners curving in against the body's square top (the "weird gap").
+    const radius = isCollapsed ? 'var(--r)' : 'var(--r) var(--r) 0 0';
+    return '<div onclick="toggleReconcileSection(\'' + key + '\')" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:var(--surface);border-radius:' + radius + ';cursor:pointer;margin-bottom:' + (isCollapsed ? '10' : '0') + 'px">' +
       '<div style="display:flex;align-items:center;gap:8px">' +
         '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" style="transform:rotate(' + (isCollapsed?'0':'90') + 'deg);transition:transform 0.15s"><path d="M3 2l5 4-5 4" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
         '<span style="font-size:14px">' + icon + '</span>' +

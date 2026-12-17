@@ -1907,7 +1907,11 @@ await check('a credit card whose statement has NOT closed yet does not gate savi
   // The Amex case: viewed mid-cycle, Amex closes on the 7th so its current-cycle
   // statement is still open — a $4,509 running balance with no bill issued. It must
   // not lock savings or block distributing surplus; only a CLOSED statement does.
-  ctx.state = buildMockState();          // cycleDay 18 → current cycle ends on the 17th (next month)
+  ctx.state = buildMockState();
+  // Force today to sit mid-cycle (≈14 days in) on ANY calendar date, so both an open and a
+  // closed statement day exist. (On the cycle's first/last day one side is empty — the
+  // date-fragility that made this fail when run on the cycle anchor day.)
+  ctx.state.cycleDay = ((new Date(ctx.todayStr() + 'T00:00:00').getDate() + 12) % 28) + 1;
   ctx._salaryCycleOffset = 0;
   // Pick statement days RELATIVE TO TODAY so the premise (one open, one closed statement)
   // holds on any calendar date — hardcoding day 7 broke whenever today happened to be the 7th.
@@ -1940,6 +1944,7 @@ await check('computeCycleSurplus() excludes an open (not-yet-closed) statement f
   // not be reserved as "owed this cycle", or the distributable surplus is wrongly
   // dragged negative by a bill that hasn't been issued. A closed card still counts.
   ctx.state = buildMockState();
+  ctx.state.cycleDay = ((new Date(ctx.todayStr() + 'T00:00:00').getDate() + 12) % 28) + 1; // today mid-cycle on any date
   ctx._salaryCycleOffset = 0;
   // Date-independent statement days (see the note in the previous test).
   const _baseAccts2 = ctx.state.accounts.slice();
@@ -2043,10 +2048,13 @@ await check('reconcile section visibility: hidden when every card statement is p
 });
 
 await check('distribute is blocked while an aligned card’s cycle statement is still open (closes at cycle end), but not by a misaligned card’s next-cycle statement', () => {
-  ctx.state = buildMockState();          // cycleDay 18 → cycle ends on the 17th
+  ctx.state = buildMockState();
+  ctx.state.cycleDay = ((new Date(ctx.todayStr() + 'T00:00:00').getDate() + 12) % 28) + 1; // today mid-cycle so the cycle end is in the future (aligned statement still open)
   ctx._salaryCycleOffset = 0;
-  // Aligned card: statement closes AT the cycle end (17th) → still open mid-cycle
-  ctx.state.accounts.push({ id: 'ccAlign', name: 'Amex', type: 'credit', statementDay: 17 });
+  // Aligned card: statement closes AT the cycle end → still open mid-cycle. Derive its
+  // statement day from the actual cycle end so this holds whatever cycleDay resolved to.
+  const _cycleEndDom = new Date(ctx.dateToStr(ctx.getCycleRange(0).cycleEnd) + 'T00:00:00').getDate();
+  ctx.state.accounts.push({ id: 'ccAlign', name: 'Amex', type: 'credit', statementDay: _cycleEndDom });
   const wA = ctx.getCardPayWindow('ccAlign', 0);
   assertEqual(ctx.dateToStr(wA.winEnd), ctx.dateToStr(ctx.getCycleRange(0).cycleEnd), 'aligned: its statement closes at the cycle end');
   assertTrue(ctx.dateToStr(wA.winEnd) > ctx.todayStr(), 'and it has not closed yet (open)');
@@ -7225,6 +7233,31 @@ await check('Wallet renders "Where you buy from": recent source shown, history r
   html = ctx.document.getElementById('content').innerHTML || '';
   assertTrue(html.includes('padding:0 0 8px 22px'), 'expanding the row reveals the history block');
   ctx.toggleGcSourceGroup(encodeURIComponent('priceline')); // collapse again (leave clean state)
+});
+
+
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Reconciliation: refund door visible over the review + section styling (regression) ──');
+
+await check('Reconcile "Record as refund" opens the refund sheet lifted above the reconciliation review', () => {
+  ctx.state = buildMockState();
+  // One unmatched credit, like the real $93.70 Jetstar refund that opened hidden behind the
+  // z-index 99996 review screen (so the sheet "did nothing" until the statement was closed).
+  ctx.window._reconciliation = { ccAccountId: 'cc1', result: { creditsUnmatched: [
+    { amount: 93.7, date: '2026-11-29', merchant: 'JETSTAR AIR NNTG6Z COLLINGWOOD' } ] } };
+  ctx.reconcileRecordAsRefund(0);
+  const m = ctx.document.getElementById('ccRefundModal');
+  // (stub classList is a no-op, so prove the path via observable state instead)
+  assertEqual(ctx.document.getElementById('ccRefundAmount').value, 93.7, 'amount prefilled from the credit (refund sheet opened)');
+  assertEqual(m.style.zIndex, '99997', 'refund sheet is lifted above the reconciliation review (not hidden behind it)');
+});
+
+await check('Reconcile section header rounds only its top corners when expanded (flush with its body)', () => {
+  const html = require('fs').readFileSync(APP_PATH, 'utf8');
+  assertTrue(/isCollapsed \? 'var\(--r\)' : 'var\(--r\) var\(--r\) 0 0'/.test(html),
+    'expanded header uses a top-only radius so it sits flush on the body (no rounded-corner gap)');
+  assertTrue(/getElementById\('reconcileReviewScreen'\) \? '99997' : ''/.test(html),
+    'openModal lifts modals above the reconciliation takeover');
 });
 
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
