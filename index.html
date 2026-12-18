@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.167.0';
-const BUILD_TIME = '18 Dec 2026 10:02 AM AEDT';
+const APP_VERSION = '2.168.0';
+const BUILD_TIME = '18 Dec 2026 1:08 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -22174,11 +22174,18 @@ function computeCycleSurplus(pendingItems, salBal, sceStr, cycleOffset) {
   // Reserve already-logged charges that bill to a LATER statement (salary-funded
   // portion) so the surplus never offers money committed to a future card bill —
   // which would otherwise force a claw-back from goals next statement.
+  // "Future" is always relative to the CURRENT cycle, never the viewed one: when you go
+  // back to a past cycle to reconcile it (e.g. an Amex closing on the 7th, done after the
+  // 8th), the charges you've since made this cycle are NOT "future" to that past cycle —
+  // anchoring to sceStr would reserve all of them and invent a phantom shortfall. They're
+  // handled by the current cycle's own reconciliation.
+  const _curCycleEndStr = dateToStr(getCycleRange(0).cycleEnd);
+  const _futureAnchor = sceStr > _curCycleEndStr ? sceStr : _curCycleEndStr;
   const futureChargesTotal = Math.round((state.accounts||[])
     .filter(a => a.type === 'credit')
     .reduce((sum, a) => sum + (state.expenses||[]).filter(e =>
       e.paymentAccountId === a.id && e.transactionType !== 'saving' &&
-      dateToStr(getEffectiveBillingCycleEnd(e)) > sceStr
+      dateToStr(getEffectiveBillingCycleEnd(e)) > _futureAnchor
     ).reduce((s,e) => s + Math.max(0, e.amount - (e.goalCoveredAmount||0)), 0), 0) * 100) / 100;
   const mortgageKW = ['mortgage', 'home savings'];
   const eligiblePending = (pendingItems||[]).filter(p => {
@@ -23537,11 +23544,20 @@ function renderAccounts() {
       // from a previous cycle is still real debt and must be reflected here too.
       const _salBal = balance;
       const _ccCycleTotal = _cs.ccCycleTotal;
+      const _futureCharges = _cs.futureChargesTotal;
       const _eligiblePending = _cs.eligiblePending;
       const _mortgagePending = _cs.mortgagePending;
       const _eligibleTotal = _cs.eligibleTotal;
       const _mortgageTotal = _cs.mortgageTotal;
       const _shortfall = _cs.surplus;
+      // CC-this-cycle line. Normally a reduction (−$X, red). But a card can net to a CREDIT
+      // this cycle (refunds > charges) → _ccCycleTotal is negative; show it as +$X (green)
+      // rather than "−−$X" (the double-minus from prepending "−" to an already-signed value).
+      const _ccLine = (v) => Math.abs(v) < 0.005
+        ? '<span style="font-weight:600;color:var(--muted)">' + fmtB(0) + '</span>'
+        : (v < 0
+            ? '<span style="font-weight:600;color:#34C759">+' + fmtB(Math.abs(v)) + '</span>'
+            : '<span style="font-weight:600;color:var(--red)">-' + fmtB(v) + '</span>');
 
       // ── Surplus distribution ──────────────────────────────────────────────
       const _surplus = _cs.surplus;
@@ -23566,7 +23582,8 @@ function renderAccounts() {
             '<div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px">✅ Cycle surplus</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">' +
               '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💰 Salary balance</span><span style="font-weight:600">' + fmtB(_salBal) + '</span></div>' +
-              '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💳 CC this cycle</span><span style="font-weight:600;color:var(--red)">-' + fmtB(_ccCycleTotal) + '</span></div>' +
+              '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💳 CC this cycle</span>' + _ccLine(_ccCycleTotal) + '</div>' +
+              (_futureCharges > 0.005 ? '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">🕒 Logged, bills next statement</span><span style="font-weight:600;color:var(--red)">-' + fmtB(_futureCharges) + '</span></div>' : '') +
               '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">🏠 Mortgage (fixed)</span><span style="font-weight:600">-' + fmtB(_mortgageTotal) + '</span></div>' +
               '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💼 Other savings</span><span style="font-weight:600">-' + fmtB(_eligibleTotal) + '</span></div>' +
               '<div style="border-top:1px solid rgba(52,199,89,0.2);margin-top:4px;padding-top:8px;display:flex;justify-content:space-between;font-size:13px">' +
@@ -23611,7 +23628,8 @@ function renderAccounts() {
             '<div style="font-size:13px;font-weight:700;color:var(--text);margin-bottom:12px">⚠️ Cycle reconciliation</div>' +
             '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">' +
               '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💰 Salary balance</span><span style="font-weight:600">' + fmtB(_salBal) + '</span></div>' +
-              '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💳 CC this cycle</span><span style="font-weight:600;color:var(--red)">-' + fmtB(_ccCycleTotal) + '</span></div>' +
+              '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💳 CC this cycle</span>' + _ccLine(_ccCycleTotal) + '</div>' +
+              (_futureCharges > 0.005 ? '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">🕒 Logged, bills next statement</span><span style="font-weight:600;color:var(--red)">-' + fmtB(_futureCharges) + '</span></div>' : '') +
               '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">🏠 Mortgage (fixed)</span><span style="font-weight:600">-' + fmtB(_mortgageTotal) + '</span></div>' +
               '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💼 Other savings</span><span style="font-weight:600">-' + fmtB(_eligibleTotal) + '</span></div>' +
               '<div style="border-top:1px solid rgba(255,92,92,0.2);margin-top:4px;padding-top:8px;display:flex;justify-content:space-between;font-size:13px">' +

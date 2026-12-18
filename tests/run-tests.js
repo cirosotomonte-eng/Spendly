@@ -1999,15 +1999,33 @@ await check('a mortgage (fixed) pending item is never locked behind distribute e
   assertTrue(needsDistribute && cs.eligiblePending.includes(holiday), 'the holiday goal is the one that waits for distribution');
 });
 
+// Returns a statement day whose statement has already CLOSED in the current cycle and is
+// misaligned with the cycle end — and sets today mid-cycle so this holds on ANY date,
+// including the cycle's first/last day where a hardcoded day (e.g. 25) may not have closed.
+function _closedMisalignedStmtDay(ctx) {
+  ctx.state.cycleDay = ((new Date(ctx.todayStr() + 'T00:00:00').getDate() + 12) % 28) + 1;
+  const base = ctx.state.accounts.slice();
+  const cycleEnd = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
+  let day = 25;
+  for (let d = 1; d <= 28; d++) {
+    ctx.state.accounts = base.concat([{ id: '__probeSD', type: 'credit', statementDay: d }]);
+    const we = ctx.dateToStr(ctx.getCardPayWindow('__probeSD', 0).winEnd);
+    if (we <= ctx.todayStr() && we !== cycleEnd) { day = d; break; }
+  }
+  ctx.state.accounts = base;
+  return day;
+}
+
 await check('card-statement status: the closing day shown equals the statementDay, and a closed statement with an unsettled charge reads as owed (not paid)', () => {
   // The per-cycle card-status section judges each card on its OWN statement window:
   // the window end day-of-month is the closing day it displays, and owed>0 means
   // "not paid" while owed~0 means "paid", for that cycle only.
   ctx.state = buildMockState();
   ctx._salaryCycleOffset = 0;
-  ctx.state.accounts.push({ id: 'ccStat', name: 'ANZ', type: 'credit', statementDay: 25 });
+  const _sd = _closedMisalignedStmtDay(ctx);
+  ctx.state.accounts.push({ id: 'ccStat', name: 'ANZ', type: 'credit', statementDay: _sd });
   const win = ctx.getCardPayWindow('ccStat', 0);
-  assertEqual(new Date(ctx.dateToStr(win.winEnd)+'T00:00:00').getDate(), 25, 'the statement window end is the card statement (closing) day the status shows');
+  assertEqual(new Date(ctx.dateToStr(win.winEnd)+'T00:00:00').getDate(), _sd, 'the statement window end is the card statement (closing) day the status shows');
   assertEqual(ctx.dateToStr(win.winEnd) <= ctx.todayStr(), true, 'this statement has closed');
   ctx.state.expenses.push({ id: 'ccStatE', date: ctx.dateToStr(win.winStart), amount: 100, categoryId: 'cat1', paymentAccountId: 'ccStat' });
   assertTrue(ctx.getCCGoalContributions('ccStat', 0).grossTotal > 0.01, 'a closed statement with an unsettled charge reads as owed (status: not paid)');
@@ -2018,9 +2036,10 @@ await check('card-statement status: the closing day shown equals the statementDa
 });
 
 await check('a misaligned card in the current cycle has a closed gate statement AND a new statement that has started after it (two-line view)', () => {
-  ctx.state = buildMockState();          // cycleDay 18
+  ctx.state = buildMockState();
   ctx._salaryCycleOffset = 0;
-  ctx.state.accounts.push({ id: 'ccMis', name: 'ANZ', type: 'credit', statementDay: 25 });
+  const _sd = _closedMisalignedStmtDay(ctx);
+  ctx.state.accounts.push({ id: 'ccMis', name: 'ANZ', type: 'credit', statementDay: _sd });
   const gate = ctx.getCardPayWindow('ccMis', 0);
   const gateEnd = ctx.dateToStr(gate.winEnd);
   const bce = ctx.dateToStr(ctx.getCycleRange(0).cycleEnd);
@@ -2028,16 +2047,17 @@ await check('a misaligned card in the current cycle has a closed gate statement 
   assertTrue(gateEnd !== bce, 'the card is misaligned (statement end differs from the cycle end)');
   // The new statement starts the day after the gate closed and closes on the statement day, still open
   const nd = new Date(gateEnd + 'T00:00:00'); nd.setDate(nd.getDate() + 1);
-  const next = ctx.getCardStatementRangeForDate(ctx.dateToStr(nd), 25);
+  const next = ctx.getCardStatementRangeForDate(ctx.dateToStr(nd), _sd);
   assertTrue(ctx.dateToStr(next.cycleStart) > gateEnd, 'the new statement starts after the gate statement closed');
-  assertEqual(new Date(ctx.dateToStr(next.cycleEnd)+'T00:00:00').getDate(), 25, 'the new statement also closes on the card statement day');
+  assertEqual(new Date(ctx.dateToStr(next.cycleEnd)+'T00:00:00').getDate(), _sd, 'the new statement also closes on the card statement day');
   assertTrue(ctx.dateToStr(next.cycleEnd) > ctx.todayStr(), 'the new statement is still open');
 });
 
 await check('reconcile section visibility: hidden when every card statement is paid, shown when a closed statement is still owed', () => {
   ctx.state = buildMockState();
   ctx._salaryCycleOffset = 0;
-  ctx.state.accounts.push({ id: 'ccRecon', name: 'ANZ', type: 'credit', statementDay: 25 });
+  const _sd = _closedMisalignedStmtDay(ctx);
+  ctx.state.accounts.push({ id: 'ccRecon', name: 'ANZ', type: 'credit', statementDay: _sd });
   assertEqual(ctx.getSalaryCCOwed() > 0.01, false, 'nothing owed → reconcile section hidden');
   const w = ctx.getCardPayWindow('ccRecon', 0);
   ctx.state.expenses.push({ id: 'recE', date: ctx.dateToStr(w.winStart), amount: 100, categoryId: 'cat1', paymentAccountId: 'ccRecon' });
@@ -2079,8 +2099,9 @@ await check('distribute gate is per-card: one card’s credit must not mask anot
   // Per-card, Card A is still unpaid, so distribute must stay disabled.
   ctx.state = buildMockState();
   ctx._salaryCycleOffset = 0;
-  ctx.state.accounts.push({ id: 'cardA', name: 'ANZ',  type: 'credit', statementDay: 25 });
-  ctx.state.accounts.push({ id: 'cardB', name: 'Amex', type: 'credit', statementDay: 25 });
+  const _sd = _closedMisalignedStmtDay(ctx);
+  ctx.state.accounts.push({ id: 'cardA', name: 'ANZ',  type: 'credit', statementDay: _sd });
+  ctx.state.accounts.push({ id: 'cardB', name: 'Amex', type: 'credit', statementDay: _sd });
   const wA = ctx.getCardPayWindow('cardA', 0);
   const wB = ctx.getCardPayWindow('cardB', 0);
   ctx.state.expenses.push({ id: 'eA', date: ctx.dateToStr(wA.winStart), amount: 100, categoryId: 'cat1', paymentAccountId: 'cardA' });
@@ -6426,20 +6447,24 @@ await check('overspend coverage is salary-aware: getSalaryBalance sums only sala
 });
 
 await check('back-cover: money added to a goal retro-covers this cycle’s budget-funded expenses, newest first, skipping paid card statements', () => {
-  ctx.state = buildMockState();            // cycleDay 18 → current cycle contains late-Nov dates
+  ctx.state = buildMockState();
+  // Place everything inside the CURRENT cycle, derived from today, so the back-cover (which
+  // only touches this cycle's budget-funded expenses) always has them in range on any date.
+  const _cs = ctx.getCycleRange(0).cycleStart;
+  const _D = (n) => ctx.dateToStr(new Date(_cs.getTime() + n * 86400000));
   ctx.state.savingsCategories.push({ id:'gServ', name:'Servicios', icon:'🛁', status:'active' });
   ctx.state.savingsDeposits = [];
   ctx.state.expenses = ctx.state.expenses || [];
   // Original $50 saved, then Water $100 logged (goal covered $50 → $50 to budget), then Electricity $80 (goal at $0 → all budget)
-  ctx.state.savingsDeposits.push({ id:'D1', catId:'gServ', targetId:'gServ', amount:50, date:'2026-11-19', type:'deposit' });
-  ctx.state.savingsDeposits.push({ id:'wA', catId:'gServ', targetId:'gServ', amount:50, date:'2026-11-20', type:'bill-payment', linkedExpenseId:'A' });
-  ctx.state.expenses.push({ id:'A', date:'2026-11-20', amount:100, name:'Water', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:50, linkedWithdrawalId:'wA' });
-  ctx.state.expenses.push({ id:'B', date:'2026-11-25', amount:80, name:'Electricity', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:0 });
+  ctx.state.savingsDeposits.push({ id:'D1', catId:'gServ', targetId:'gServ', amount:50, date:_D(1), type:'deposit' });
+  ctx.state.savingsDeposits.push({ id:'wA', catId:'gServ', targetId:'gServ', amount:50, date:_D(2), type:'bill-payment', linkedExpenseId:'A' });
+  ctx.state.expenses.push({ id:'A', date:_D(2), amount:100, name:'Water', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:50, linkedWithdrawalId:'wA' });
+  ctx.state.expenses.push({ id:'B', date:_D(7), amount:80, name:'Electricity', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:0 });
   // A settled card expense on the same goal must be ignored (statement already paid)
-  ctx.state.expenses.push({ id:'C', date:'2026-11-26', amount:60, name:'Gas (card, paid)', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:0, paymentAccountId:'cc1' });
-  ctx.state.ccPayments = [{ id:'pay1', date:'2026-11-27', amount:60, expenseIds:['C'] }];
+  ctx.state.expenses.push({ id:'C', date:_D(8), amount:60, name:'Gas (card, paid)', categoryId:'cat1', transactionType:'expense', linkedGoalId:'gServ', goalCoveredAmount:0, paymentAccountId:'cc1' });
+  ctx.state.ccPayments = [{ id:'pay1', date:_D(9), amount:60, expenseIds:['C'] }];
   // Now transfer $120 into the goal
-  ctx.state.savingsDeposits.push({ id:'D2', catId:'gServ', targetId:'gServ', amount:120, date:'2026-11-29', type:'deposit' });
+  ctx.state.savingsDeposits.push({ id:'D2', catId:'gServ', targetId:'gServ', amount:120, date:_D(11), type:'deposit' });
   assertTrue(Math.abs(ctx.totalSavedForCat('gServ') - 120) < 0.01, 'precondition: $120 available in the goal');
 
   const changed = ctx.backCoverGoalExpenses('gServ');
@@ -7258,6 +7283,37 @@ await check('Reconcile section header rounds only its top corners when expanded 
     'expanded header uses a top-only radius so it sits flush on the body (no rounded-corner gap)');
   assertTrue(/getElementById\('reconcileReviewScreen'\) \? '99997' : ''/.test(html),
     'openModal lifts modals above the reconciliation takeover');
+});
+
+
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Cycle reconciliation: past-cycle phantom shortfall + CC-line sign (regression) ──');
+
+await check('computeCycleSurplus: viewing a PAST cycle does not reserve THIS cycle\u2019s charges as "future"', () => {
+  ctx.state = buildMockState();
+  ctx.state.expenses = []; // isolate the charges under test
+  const prevEnd = ctx.dateToStr(ctx.getCycleRange(-1).cycleEnd);
+  const cur = ctx.getCycleRange(0);
+  const curMid  = ctx.dateToStr(new Date((cur.cycleStart.getTime() + cur.cycleEnd.getTime()) / 2));
+  const nextMid = ctx.dateToStr(new Date(cur.cycleEnd.getTime() + 15 * 86400000));
+  ctx.state.accounts.push({ id: 'ccF', name: 'ANZ', type: 'credit' }); // no statementDay → bills in the charge's budget cycle
+  ctx.state.expenses.push({ id: 'curChg', date: curMid,  amount: 800, categoryId: 'cat1', paymentAccountId: 'ccF' }); // bills THIS cycle
+  ctx.state.expenses.push({ id: 'futChg', date: nextMid, amount: 300, categoryId: 'cat1', paymentAccountId: 'ccF' }); // bills AFTER this cycle
+  // Viewing the PREVIOUS cycle: only the genuinely-future charge (300) is reserved — this
+  // cycle's 800 is NOT (the old code anchored "future" to the viewed cycle end and reserved
+  // everything since, inventing the shortfall).
+  const prev = ctx.computeCycleSurplus([], 2000, prevEnd, -1);
+  assertTrue(Math.abs(prev.futureChargesTotal - 300) < 0.01, 'this cycle\u2019s charge is not reserved when viewing the previous cycle');
+  // Current-cycle view is unchanged: the future charge is still reserved.
+  const curView = ctx.computeCycleSurplus([], 2000, ctx.dateToStr(cur.cycleEnd), 0);
+  assertTrue(Math.abs(curView.futureChargesTotal - 300) < 0.01, 'current-cycle view still reserves the genuinely-future charge');
+});
+
+await check('Salary cycle card: CC line is signed (no "--$" double minus) and future charges are surfaced', () => {
+  const html = require('fs').readFileSync(APP_PATH, 'utf8');
+  assertTrue(!/-' \+ fmtB\(_ccCycleTotal\)/.test(html), 'CC line no longer prepends "-" to an already-signed value');
+  assertTrue(/_ccLine\(_ccCycleTotal\)/.test(html), 'CC line uses the signed _ccLine helper (net credit shows +$X, not --$X)');
+  assertTrue(/🕒 Logged, bills next statement/.test(html), 'the future-charges reservation is shown so the total reconciles');
 });
 
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
