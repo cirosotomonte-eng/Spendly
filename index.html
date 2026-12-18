@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.172.0';
-const BUILD_TIME = '18 Dec 2026 3:45 PM AEDT';
+const APP_VERSION = '2.173.0';
+const BUILD_TIME = '18 Dec 2026 4:15 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -194,6 +194,7 @@ async function applyUpdate() {
     --border: #333; --text: #f0f0f0; --muted: #888; --accent: #4F8EF7;
     --accent-dim: rgba(79,142,247,0.12); --red: #ff5c5c; --red-dim: rgba(255,92,92,0.12);
     --orange: #f0a860; --r: 12px;
+    --on-accent: #fff; --green: #34C759; --green-dim: rgba(52,199,89,0.12);
     --font: 'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -252,7 +253,7 @@ async function applyUpdate() {
   .content { flex:1;padding:0 20px;padding-bottom:120px; }
 
   /* FAB */
-  .fab { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; border: none; border-radius: 100px; padding: 14px 28px; font-size: 15px; font-weight: 700; font-family: var(--font); cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 32px rgba(79,142,247,0.2); transition: all 0.15s; z-index: 50; white-space: nowrap; }
+  .fab { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--on-accent); border: none; border-radius: 100px; padding: 14px 28px; font-size: 15px; font-weight: 700; font-family: var(--font); cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 32px rgba(79,142,247,0.2); transition: all 0.15s; z-index: 50; white-space: nowrap; }
   .fab:active { transform: translateX(-50%) scale(0.96); }
 
   /* Lists */
@@ -276,7 +277,7 @@ async function applyUpdate() {
   .onboard-step { display: flex; align-items: flex-start; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--surface2); }
   .onboard-step:last-child { border-bottom: none; padding-bottom: 0; }
   .step-num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-dim); color: var(--accent); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
-  .step-done { background: var(--accent); color: #fff; }
+  .step-done { background: var(--accent); color: var(--on-accent); }
   .step-text { flex: 1; }
   .step-title { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
   .step-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
@@ -323,7 +324,7 @@ async function applyUpdate() {
   input, select, textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 16px; font-family: var(--font); padding: 11px 13px; outline: none; margin-bottom: 14px; -webkit-appearance: none; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   select option { background: var(--surface2); }
-  .btn-primary { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: var(--r); padding: 15px; font-size: 16px; font-weight: 700; font-family: var(--font); cursor: pointer; transition: opacity 0.15s; margin-bottom: 8px; }
+  .btn-primary { width: 100%; background: var(--accent); color: var(--on-accent); border: none; border-radius: var(--r); padding: 15px; font-size: 16px; font-weight: 700; font-family: var(--font); cursor: pointer; transition: opacity 0.15s; margin-bottom: 8px; }
   .btn-primary:active { opacity: 0.85; }
   .btn-secondary { width: 100%; background: var(--surface2); color: var(--text); border: none; border-radius: var(--r); padding: 13px; font-size: 14px; font-weight: 600; font-family: var(--font); cursor: pointer; margin-bottom: 8px; }
   .btn-danger { width: 100%; background: var(--red-dim); color: var(--red); border: none; border-radius: var(--r); padding: 13px; font-size: 14px; font-weight: 600; font-family: var(--font); cursor: pointer; margin-bottom: 8px; }
@@ -342,11 +343,11 @@ async function applyUpdate() {
   .auth-sub { font-size:14px;color:var(--muted);margin-bottom:32px;text-align:center;line-height:1.5; }
   .auth-tabs { display:flex;gap:0;background:var(--surface);border-radius:12px;padding:4px;margin-bottom:24px;width:100%;max-width:320px; }
   .auth-tab { flex:1;padding:9px;border:none;border-radius:9px;font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer;background:none;color:var(--muted);transition:all 0.2s; }
-  .auth-tab.active { background:var(--accent);color:#fff; }
+  .auth-tab.active { background:var(--accent);color:var(--on-accent); }
   .auth-form { width:100%;max-width:320px;display:flex;flex-direction:column;gap:0; }
   .auth-input { width:100%;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;color:var(--text);font-size:16px;font-family:var(--font);padding:13px 15px;outline:none;margin-bottom:12px;transition:border-color 0.2s;-webkit-appearance:none; }
   .auth-input:focus { border-color:var(--accent); }
-  .auth-btn { width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px;transition:opacity 0.15s; }
+  .auth-btn { width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px;transition:opacity 0.15s; }
   .auth-btn:active { opacity:0.85; }
   .auth-btn:disabled { opacity:0.4;cursor:default; }
   .auth-error { font-size:13px;color:var(--red);text-align:center;min-height:18px;margin-bottom:8px;line-height:1.4; }
@@ -412,7 +413,7 @@ async function applyUpdate() {
   .mover-row:last-child { border-bottom:none; }
   .mover-badge { font-size:10px; font-weight:700; padding:3px 7px; border-radius:100px; flex-shrink:0; }
   .mover-up { background:rgba(255,92,92,0.15); color:var(--red); }
-  .mover-down { background:rgba(52,199,89,0.15); color:#34C759; }
+  .mover-down { background:rgba(52,199,89,0.15); color:var(--green); }
   .mover-new { background:rgba(240,168,96,0.15); color:var(--orange); }
   .merchant-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:0.5px solid var(--surface2); }
   .merchant-row:last-child { border-bottom:none; }
@@ -527,7 +528,7 @@ async function applyUpdate() {
   .wb-name-label { font-size: 13px; color: var(--muted); margin-bottom: 10px; text-align: center; }
   .wb-name-input { width: 100%; background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; color: var(--text); font-size: 18px; font-family: var(--font); padding: 14px 16px; outline: none; text-align: center; margin-bottom: 14px; transition: border-color 0.2s; }
   .wb-name-input:focus { border-color: var(--accent); }
-  .wb-btn { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 14px; padding: 16px; font-size: 16px; font-weight: 700; font-family: var(--font); cursor: pointer; transition: opacity 0.15s, transform 0.1s; }
+  .wb-btn { width: 100%; background: var(--accent); color: var(--on-accent); border: none; border-radius: 14px; padding: 16px; font-size: 16px; font-weight: 700; font-family: var(--font); cursor: pointer; transition: opacity 0.15s, transform 0.1s; }
   .wb-btn:active { opacity: 0.85; transform: scale(0.98); }
   .wb-btn:disabled { opacity: 0.4; cursor: default; }
   .wb-dots { display: flex; gap: 6px; margin-top: 32px; }
@@ -991,7 +992,7 @@ async function applyUpdate() {
       <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
         <div style="font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;flex-shrink:0" id="projSaveLabel">💚 On track to save:</div>
         <div style="text-align:right;display:flex;align-items:baseline;gap:7px;min-width:0">
-          <span id="projSaveAmount" style="font-size:19px;font-weight:800;color:#34C759">—</span>
+          <span id="projSaveAmount" style="font-size:19px;font-weight:800;color:var(--green)">—</span>
           <span id="projSaveNote" style="font-size:11px;color:var(--muted)"></span>
         </div>
       </div>
@@ -1339,7 +1340,7 @@ async function applyUpdate() {
     <!-- Refund (shown only when editing a card charge) -->
     <div id="expRefundRow" style="display:none;margin-bottom:8px">
       <div id="expRefundList" style="margin-bottom:8px"></div>
-      <button class="btn-ghost" id="expRefundBtn" onclick="openRefundForCurrentExpense()" style="color:#34C759;border:2px solid rgba(52,199,89,0.25)">↩ Log a refund on this charge</button>
+      <button class="btn-ghost" id="expRefundBtn" onclick="openRefundForCurrentExpense()" style="color:var(--green);border:2px solid rgba(52,199,89,0.25)">↩ Log a refund on this charge</button>
     </div>
     <div id="expLinkedWarning" style="display:none;background:rgba(240,168,96,0.1);border:1px solid rgba(240,168,96,0.3);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;color:var(--muted);line-height:1.6"></div>
     <button class="btn-danger" id="expDeleteBtn" onclick="deleteExpense()" style="display:none">Delete</button>
@@ -1843,7 +1844,7 @@ async function applyUpdate() {
     <label>Payment method</label>
     <select id="recPaymentSelect" onchange="onRecPaymentSelectChange()" style="margin-bottom:14px"></select>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-      <div id="recActiveCheck" onclick="toggleRecActive()" style="width:22px;height:22px;border-radius:6px;background:var(--accent);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:#fff;flex-shrink:0">✓</div>
+      <div id="recActiveCheck" onclick="toggleRecActive()" style="width:22px;height:22px;border-radius:6px;background:var(--accent);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:var(--on-accent);flex-shrink:0">✓</div>
       <span style="font-size:13px">Active</span>
     </div>
     <div id="recOffsetSection" style="display:none;background:var(--surface2);border-radius:10px;padding:12px 14px;margin-bottom:14px">
@@ -1914,7 +1915,7 @@ async function applyUpdate() {
     </div>
     <div id="recSavingPreview" style="font-size:12px;color:var(--muted);margin-bottom:14px;min-height:16px;background:var(--surface2);border-radius:8px;padding:8px 10px;display:none"></div>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-      <div id="recSavingActiveCheck" onclick="toggleRecSavingActive()" style="width:22px;height:22px;border-radius:6px;background:var(--accent);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:#fff;flex-shrink:0">&#10003;</div>
+      <div id="recSavingActiveCheck" onclick="toggleRecSavingActive()" style="width:22px;height:22px;border-radius:6px;background:var(--accent);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:var(--on-accent);flex-shrink:0">&#10003;</div>
       <span style="font-size:13px">Active</span>
     </div>
     <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:14px">
@@ -2148,7 +2149,7 @@ async function applyUpdate() {
       <label>Purchase date</label>
       <input type="date" id="gcPurchaseDate">
       <div style="display:flex;align-items:flex-start;gap:10px;margin:2px 0 10px">
-        <div id="gcLogExpenseCheck" onclick="toggleGcLogExpense()" style="width:22px;height:22px;border-radius:6px;background:var(--accent);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:#fff;flex-shrink:0;margin-top:1px">✓</div>
+        <div id="gcLogExpenseCheck" onclick="toggleGcLogExpense()" style="width:22px;height:22px;border-radius:6px;background:var(--accent);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:var(--on-accent);flex-shrink:0;margin-top:1px">✓</div>
         <div>
           <div style="font-size:13px">Log purchase as an expense</div>
           <div style="font-size:11px;color:var(--muted);margin-top:1px">Turn off for cards you bought in the past and already recorded elsewhere — the saving &amp; points are still tracked.</div>
@@ -3044,7 +3045,7 @@ function showSyncConflictBanner(serverTs, localData) {
       'Which version do you want to keep?' +
     '</div>' +
     '<div style="display:flex;gap:8px">' +
-      '<button onclick="resolveConflict(\'local\')" style="flex:1;background:var(--accent);border:none;border-radius:10px;padding:10px;font-size:13px;font-weight:700;color:#fff;font-family:var(--font);cursor:pointer">Keep this device</button>' +
+      '<button onclick="resolveConflict(\'local\')" style="flex:1;background:var(--accent);border:none;border-radius:10px;padding:10px;font-size:13px;font-weight:700;color:var(--on-accent);font-family:var(--font);cursor:pointer">Keep this device</button>' +
       '<button onclick="resolveConflict(\'server\')" style="flex:1;background:var(--surface2);border:none;border-radius:10px;padding:10px;font-size:13px;font-weight:600;color:var(--text);font-family:var(--font);cursor:pointer">Load server version</button>' +
     '</div>';
   document.body.appendChild(banner);
@@ -3225,6 +3226,23 @@ const PRIDE_GRADIENT = {
   light: 'linear-gradient(135deg, #ffe3ea 0%, #fff2dc 17%, #f3ffdc 33%, #dcffec 50%, #dcecff 67%, #efdcff 83%, #ffdcf3 100%)',
 };
 
+// Relative luminance (WCAG) of a #rrggbb colour, for choosing legible text on it.
+function _relLuminance(hex) {
+  const h = String(hex).replace('#', '');
+  const n = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+  const r = parseInt(n.slice(0, 2), 16) / 255, g = parseInt(n.slice(2, 4), 16) / 255, b = parseInt(n.slice(4, 6), 16) / 255;
+  const f = c => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+// Text colour to sit ON the accent (primary buttons/badges): white where it clears
+// 3:1 for large/bold text, otherwise a warm near-black. Keeps white on blue/forest,
+// flips to dark on the pale accents (gold, amber, oxblood) where white was too faint.
+function _onAccentColor(accentHex) {
+  const L = _relLuminance(accentHex);
+  const contrastWhite = 1.05 / (L + 0.05);
+  return contrastWhite >= 3.0 ? '#ffffff' : '#1a1205';
+}
+
 function applyTheme() {
   const family = COLOR_FAMILIES[state.themeColor] || COLOR_FAMILIES.blue;
   const effectiveMode = getEffectiveMode(state.themeMode || 'auto');
@@ -3239,6 +3257,12 @@ function applyTheme() {
   root.style.setProperty('--muted', neutrals.muted);
   root.style.setProperty('--accent', family.accent);
   root.style.setProperty('--accent-dim', family.accentDim);
+  // Legible text on the accent (primary CTAs).
+  root.style.setProperty('--on-accent', _onAccentColor(family.accent));
+  // Semantic positive green, themed so it sits with the palette instead of the raw
+  // iOS green clashing with warm backgrounds. Brighter in dark mode, deeper in light.
+  root.style.setProperty('--green', effectiveMode === 'light' ? '#2f9d5b' : '#45c16e');
+  root.style.setProperty('--green-dim', effectiveMode === 'light' ? 'rgba(47,157,91,0.12)' : 'rgba(69,193,110,0.14)');
   if (state.prideMode) {
     root.style.setProperty('--bg', PRIDE_GRADIENT[effectiveMode] || PRIDE_GRADIENT.dark);
   }
@@ -3434,7 +3458,7 @@ function showLocalRecoveryBanner() {
     '<div style="font-size:14px;font-weight:700;margin-bottom:4px">⚠️ Missing transactions found</div>' +
     '<div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">Your device has <strong style="color:var(--text)">' + m.localExp + ' transactions</strong> (last saved ' + m.localDate + ') vs <strong style="color:var(--text)">' + m.cloudExp + '</strong> in Supabase. Tap Restore to recover your missing data.</div>' +
     '<div style="display:flex;gap:8px">' +
-      '<button onclick="applyLocalRecovery()" style="flex:2;background:var(--accent);border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:700;color:#fff;font-family:var(--font);cursor:pointer">✅ Restore missing data</button>' +
+      '<button onclick="applyLocalRecovery()" style="flex:2;background:var(--accent);border:none;border-radius:10px;padding:11px;font-size:13px;font-weight:700;color:var(--on-accent);font-family:var(--font);cursor:pointer">✅ Restore missing data</button>' +
       '<button onclick="dismissLocalRecovery()" style="flex:1;background:var(--surface2);border:none;border-radius:10px;padding:11px;font-size:13px;color:var(--muted);font-family:var(--font);cursor:pointer">Dismiss</button>' +
     '</div>';
   document.body.prepend(banner);
@@ -4795,7 +4819,7 @@ function updateHeader() {
           const _salBalH = getSalaryBalance();
           const overLine = _sb.uncovered > 0.005
             ? (_salBalH >= _sb.uncovered - 0.005
-                ? '<div style="display:flex;justify-content:space-between;color:#34C759;font-weight:700"><span>✅ Covered by salary</span><span>' + fmt(_sb.uncovered) + '</span></div>'
+                ? '<div style="display:flex;justify-content:space-between;color:var(--green);font-weight:700"><span>✅ Covered by salary</span><span>' + fmt(_sb.uncovered) + '</span></div>'
                 : '<div style="display:flex;justify-content:space-between;color:var(--red);font-weight:700"><span>⚠️ Short after salary</span><span>' + fmt(Math.round((_sb.uncovered - _salBalH) * 100) / 100) + '</span></div>')
             : '';
           // Protected vs other goals split (only when there's a protected goal).
@@ -5569,8 +5593,8 @@ function renderFutureCycle(el) {
       // Covered by goals (only if any)
       (totalGrossCovered > 0 ?
         '<div style="display:flex;justify-content:space-between;align-items:center;padding-left:16px">' +
-          '<span style="font-size:11px;color:#34C759">✅ Covered by goals</span>' +
-          '<span style="font-size:11px;font-weight:600;color:#34C759">+' + fmt(totalGrossCovered) + '</span>' +
+          '<span style="font-size:11px;color:var(--green)">✅ Covered by goals</span>' +
+          '<span style="font-size:11px;font-weight:600;color:var(--green)">+' + fmt(totalGrossCovered) + '</span>' +
         '</div>' : '') +
 
       // Uncovered (only if any)
@@ -5584,7 +5608,7 @@ function renderFutureCycle(el) {
       (totalSavings > 0 ?
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">' +
           '<span style="font-size:12px;color:var(--text)">💚 To savings</span>' +
-          '<span style="font-size:12px;font-weight:700;color:#34C759">-' + fmt(totalSavings) + '</span>' +
+          '<span style="font-size:12px;font-weight:700;color:var(--green)">-' + fmt(totalSavings) + '</span>' +
         '</div>' : '') +
 
     '</div>' +
@@ -5612,7 +5636,7 @@ function renderFutureCycle(el) {
 
     let subLine = '';
     if (isFullyCovered && linkedGoal) {
-      subLine = '<div style="font-size:10px;color:#34C759;margin-top:2px">💚 Covered by ' + linkedGoal.name + '</div>';
+      subLine = '<div style="font-size:10px;color:var(--green);margin-top:2px">💚 Covered by ' + linkedGoal.name + '</div>';
     } else if (isSplit && linkedGoal) {
       subLine = '<div style="font-size:10px;color:var(--muted);margin-top:2px">💚 ' + fmt(p.goalCoveredAmount) + ' from ' + linkedGoal.name + ' · 💳 ' + fmt(p.budgetImpact) + ' from budget</div>';
     }
@@ -5621,7 +5645,7 @@ function renderFutureCycle(el) {
       '<div style="width:36px;height:36px;border-radius:10px;background:' + p.cat.color + '22;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">' + p.cat.icon + '</div>' +
       '<div style="flex:1;min-width:0">' +
         '<div style="font-size:13px;font-weight:600">' + p.r.name +
-          (isSaving ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:1px 5px;font-weight:700;margin-left:5px">SAVING</span>' : '') +
+          (isSaving ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:1px 5px;font-weight:700;margin-left:5px">SAVING</span>' : '') +
           (isSplit ? '<span style="font-size:9px;background:rgba(240,168,96,0.15);color:var(--orange);border-radius:4px;padding:1px 5px;font-weight:700;margin-left:5px">SPLIT</span>' : '') +
         '</div>' +
         '<div style="font-size:11px;color:var(--muted)">' + p.cat.name + ' · ' + dueDate + '</div>' +
@@ -5775,7 +5799,7 @@ function renderRecurringSection() {
         '<div style="flex:1;min-width:0">' +
           '<div style="font-size:13px;font-weight:500">' + e.name + '</div>' +
           '<div style="font-size:11px;color:var(--muted)">' + cat.name + ' · ' + dueStr + '</div>' +
-          (isFullyCovered ? '<div style="font-size:10px;color:#34C759;margin-top:2px">' + coverLabel + '</div>' : '') +
+          (isFullyCovered ? '<div style="font-size:10px;color:var(--green);margin-top:2px">' + coverLabel + '</div>' : '') +
           (isPartial ? '<div style="font-size:10px;color:var(--orange);margin-top:2px">' + coverLabel + ' covers ' + fmt(covered) + ' · you pay ' + fmt(grossAmt - covered) + '</div>' : '') +
         '</div>' +
         '<div style="text-align:right;flex-shrink:0">' +
@@ -5853,7 +5877,7 @@ function openBulkEditExpenses() {
 
       '<div style="display:flex;gap:10px">' +
         '<button onclick="document.getElementById(\'expBulkEditModal\').remove()" style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--surface2);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer">Cancel</button>' +
-        '<button id="bulkApplyBtn" onclick="confirmBulkEditExpenses()" style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Apply</button>' +
+        '<button id="bulkApplyBtn" onclick="confirmBulkEditExpenses()" style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Apply</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(overlay);
@@ -6034,7 +6058,7 @@ function renderExpenses() {
     bar.id = 'expSelectBar';
     bar.style.cssText = 'position:fixed;bottom:80px;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:var(--bg);border-top:1px solid var(--surface2);box-shadow:0 -2px 12px rgba(0,0,0,0.15)';
     bar.innerHTML = '<div style="font-size:13px;font-weight:600;color:var(--text)"><span id="expSelCount">0 selected</span></div>' +
-      '<button id="expSelMove" onclick="openBulkEditExpenses()" disabled style="opacity:0.4;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:9px 18px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">✏️ Edit</button>';
+      '<button id="expSelMove" onclick="openBulkEditExpenses()" disabled style="opacity:0.4;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:9px 18px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">✏️ Edit</button>';
     document.body.appendChild(bar);
   }
 
@@ -6086,12 +6110,12 @@ function renderRecurringPane() {
       const isOverdue = next && next < new Date(todayStr_ + 'T00:00:00');
       const autoOffsetBadge = r.autoOffset ? '<span style="font-size:9px;background:rgba(79,142,247,0.15);color:var(--accent);border-radius:4px;padding:2px 5px;font-weight:700;margin-left:4px">🏦 AUTO</span>' : '';
       const pausedBadge = r.active===false ? '<span style="font-size:10px;color:var(--orange);font-weight:400"> · Paused</span>' : '';
-      const dueBadge = isDueToday ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:2px 5px;font-weight:700;margin-left:4px">TODAY</span>' : '';
+      const dueBadge = isDueToday ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:2px 5px;font-weight:700;margin-left:4px">TODAY</span>' : '';
       const pencilSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
       // In select mode the whole row toggles selection and shows a checkbox; the edit
       // pencil is hidden to avoid a tap that both selects and opens the editor.
       const checkbox = _recSelectMode
-        ? '<div id="recchk-' + r.id + '" style="width:22px;height:22px;border-radius:6px;flex-shrink:0;background:' + (_recSelected.has(r.id)?'var(--accent)':'var(--surface2)') + ';border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px">' + (_recSelected.has(r.id)?'✓':'') + '</div>'
+        ? '<div id="recchk-' + r.id + '" style="width:22px;height:22px;border-radius:6px;flex-shrink:0;background:' + (_recSelected.has(r.id)?'var(--accent)':'var(--surface2)') + ';border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--on-accent);font-size:13px">' + (_recSelected.has(r.id)?'✓':'') + '</div>'
         : '';
       html += '<div class="list-item" style="justify-content:space-between;margin-bottom:8px' + (_recSelectMode ? ';cursor:pointer' : '') + '"' + (_recSelectMode ? ' onclick="toggleRecSel(\'' + r.id + '\')"' : '') + '>' +
         '<div style="display:flex;align-items:center;gap:12px;flex:1;min-width:0">' +
@@ -6124,7 +6148,7 @@ function renderRecurringPane() {
     bar.id = 'recSelectBar';
     bar.style.cssText = 'position:fixed;bottom:80px;left:0;right:0;z-index:100;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;background:var(--bg);border-top:1px solid var(--surface2);box-shadow:0 -2px 12px rgba(0,0,0,0.15)';
     bar.innerHTML = '<div style="font-size:13px;font-weight:600;color:var(--text)"><span id="recSelCount">' + _recSelected.size + ' selected</span></div>' +
-      '<button id="recSelEdit" onclick="openRecurringBulkEdit()" ' + (_recSelected.size===0?'disabled':'') + ' style="opacity:' + (_recSelected.size===0?'0.4':'1') + ';background:var(--accent);color:#fff;border:none;border-radius:10px;padding:9px 18px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">✏️ Edit</button>';
+      '<button id="recSelEdit" onclick="openRecurringBulkEdit()" ' + (_recSelected.size===0?'disabled':'') + ' style="opacity:' + (_recSelected.size===0?'0.4':'1') + ';background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:9px 18px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">✏️ Edit</button>';
     document.body.appendChild(bar);
   }
 }
@@ -6183,7 +6207,7 @@ function openRecurringBulkEdit() {
       fld('Auto-offset', '<select id="recBulkOffset" style="' + selStyle + '"><option value="">— leave unchanged —</option><option value="on">🏦 On</option><option value="off">Off</option></select>') +
       '<div style="display:flex;gap:10px">' +
         '<button onclick="document.getElementById(\'recBulkEditModal\').remove()" style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--surface2);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer">Cancel</button>' +
-        '<button id="recBulkApplyBtn" onclick="confirmRecurringBulkEdit()" style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Apply</button>' +
+        '<button id="recBulkApplyBtn" onclick="confirmRecurringBulkEdit()" style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Apply</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(overlay);
@@ -6495,9 +6519,9 @@ function renderExpenseResults(resultsEl) {
             '<div class="list-item" onclick="openEditExpense(\'' + e.id + '\')">') +
         '<div class="cat-icon">' + cat.icon + '</div>' +
         '<div class="item-info"><div class="item-name">' + (e.name || cat.name) +
-          (e.transactionType==='saving' ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:1px 5px;font-weight:700;margin-left:5px;vertical-align:middle">SAVING</span>' :
+          (e.transactionType==='saving' ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:1px 5px;font-weight:700;margin-left:5px;vertical-align:middle">SAVING</span>' :
            e.goalCoveredAmount > 0 && e.amount - e.goalCoveredAmount > 0.01 ? '<span style="font-size:9px;background:rgba(240,168,96,0.15);color:var(--orange);border-radius:4px;padding:1px 5px;font-weight:700;margin-left:5px;vertical-align:middle">SPLIT</span>' :
-           e.linkedDepositId ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:1px 5px;font-weight:700;margin-left:5px;vertical-align:middle">SAVING</span>' : '') +
+           e.linkedDepositId ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:1px 5px;font-weight:700;margin-left:5px;vertical-align:middle">SAVING</span>' : '') +
         '</div>' +
         '<div class="item-meta">' + cat.name + '</div>' +
         (() => {
@@ -6897,7 +6921,7 @@ function renderDashboard() {
         '<div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:2px">💚 Savings this cycle</div>' +
         (_trimmed
           ? '<div style="font-size:11px;color:var(--orange);margin-bottom:10px;line-height:1.5">Your savings plan is ' + fmt(_trimAmt) + ' more than what\'s left for savings this cycle — the adjustable goals are trimmed to what you can fund' + (_sb.protectedTotal > 0.005 ? '. 🔒 Must-save goals stay at their full amount' : '') + '.</div>'
-          : '<div style="font-size:11px;color:#34C759;margin-bottom:10px;line-height:1.5">✓ On track to fund every saving in full.</div>') +
+          : '<div style="font-size:11px;color:var(--green);margin-bottom:10px;line-height:1.5">✓ On track to fund every saving in full.</div>') +
         '<div style="display:grid;grid-template-columns:1fr auto auto;gap:6px 10px;font-size:11px;align-items:center">' +
           '<div style="color:var(--muted);font-weight:600">Goal</div>' +
           '<div style="color:var(--muted);font-weight:600;text-align:right">Scheduled</div>' +
@@ -6998,7 +7022,7 @@ function renderDashboard() {
         const _cr = _fcSnap.rows.find(r => r.k === _fcSnap.crossoverStep);
         ms += '<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px;padding-top:8px;border-top:1px solid var(--surface2)">⚠️ Your <strong style="color:var(--text)">' + fmt(_fcSnap.actual) + '/wk</strong> payment is overtaken at <strong style="color:var(--orange)">+' + _cr.k + ' rate rise' + (_cr.k !== 1 ? 's' : '') + '</strong> (' + _cr.rate + '%) → min ' + fmt(_cr.min) + '/wk</div>';
       } else {
-        ms += '<div style="font-size:11px;color:#34C759;line-height:1.5;margin-top:8px;padding-top:8px;border-top:1px solid var(--surface2)">✓ Even +' + _fcSnap.rows.length + ' rate rises stays under your ' + fmt(_fcSnap.actual) + '/wk payment</div>';
+        ms += '<div style="font-size:11px;color:var(--green);line-height:1.5;margin-top:8px;padding-top:8px;border-top:1px solid var(--surface2)">✓ Even +' + _fcSnap.rows.length + ' rate rises stays under your ' + fmt(_fcSnap.actual) + '/wk payment</div>';
       }
     }
     ms += '</div>';
@@ -7022,7 +7046,7 @@ function renderDashboard() {
         '<div style="flex:1;min-width:0">' +
           '<div style="font-size:13px;font-weight:500">' + item.label + '</div>' +
           '<div style="font-size:10px;color:' + (isToday?'var(--accent)':'var(--muted)') + '">' + dateLabel + (item.sublabel ? ' · ' + item.sublabel : '') + '</div>' +
-          (isFullyCovered ? '<div style="font-size:10px;color:#34C759">💚 Covered by savings</div>' : '') +
+          (isFullyCovered ? '<div style="font-size:10px;color:var(--green)">💚 Covered by savings</div>' : '') +
         '</div>' +
         '<div style="text-align:right;flex-shrink:0">' +
           '<div style="font-size:13px;font-weight:600;color:' + (isPending?'#34C759':isFullyCovered?'var(--muted)':'var(--text)') + '">' + (isPending?'+':'-') + fmt2(item.amount) + '</div>' +
@@ -7043,7 +7067,7 @@ function renderDashboard() {
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
       '<div style="font-size:12px;font-weight:700;color:var(--text)">💰 Savings</div>' +
       '<div style="text-align:right">' +
-        '<div style="font-size:14px;font-weight:700;color:#34C759">' + fmt0(totalAllSavings) + '</div>' +
+        '<div style="font-size:14px;font-weight:700;color:var(--green)">' + fmt0(totalAllSavings) + '</div>' +
         '<div style="font-size:10px;color:var(--muted)">total saved</div>' +
       '</div>' +
     '</div>';
@@ -7055,7 +7079,7 @@ function renderDashboard() {
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">' +
           '<div style="display:flex;align-items:center;gap:6px">' +
             '<span style="font-size:16px">' + g.icon + '</span>' +
-            '<span style="font-size:13px;font-weight:500">' + g.name + (g.reachedAt ? ' <span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:1px 4px">🎉</span>' : '') + '</span>' +
+            '<span style="font-size:13px;font-weight:500">' + g.name + (g.reachedAt ? ' <span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:1px 4px">🎉</span>' : '') + '</span>' +
           '</div>' +
           '<div style="text-align:right">' +
             '<span style="font-size:13px;font-weight:600">' + fmt0(bal) + '</span>' +
@@ -7074,7 +7098,7 @@ function renderDashboard() {
 
   // ── QUICK ACTIONS (top action bar — stays above the ordered sections) ──
   html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">' +
-    '<button onclick="openAddExpense&&openAddExpense();switchTab(\'expenses\')" style="background:var(--accent);color:#fff;border:none;border-radius:var(--r);padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">+ Expense</button>' +
+    '<button onclick="openAddExpense&&openAddExpense();switchTab(\'expenses\')" style="background:var(--accent);color:var(--on-accent);border:none;border-radius:var(--r);padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px">+ Expense</button>' +
     '<button onclick="switchTab(\'savings\')" style="background:var(--surface);border:1.5px solid var(--border);border-radius:var(--r);padding:14px;font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--text)">💰 Save</button>' +
   '</div>';
 
@@ -7347,7 +7371,7 @@ function renderAnalyticsOverview() {
     if (!prev || prev === 0) return '';
     const delta = (curr - prev) / prev;
     if (delta > 0.05) return ' <span style="color:var(--red);font-size:12px">↑</span>';
-    if (delta < -0.05) return ' <span style="color:#34C759;font-size:12px">↓</span>';
+    if (delta < -0.05) return ' <span style="color:var(--green);font-size:12px">↓</span>';
     return ' <span style="color:var(--muted);font-size:12px">→</span>';
   }
   const prev = isCurrent ? getMultiCycleData(2)[0] : null;
@@ -7493,7 +7517,7 @@ function renderAnalyticsTrends() {
     '</div>' +
     '<div class="an-kpi-grid" style="margin-top:4px">' +
       '<div class="an-kpi"><div class="an-kpi-label">Highest cycle</div><div class="an-kpi-val" style="color:var(--red)">' + fmt(Math.max(...totals)) + '</div><div class="an-kpi-sub">' + (maxMonth?maxMonth.label:'') + '</div></div>' +
-      '<div class="an-kpi"><div class="an-kpi-label">Lowest cycle</div><div class="an-kpi-val" style="color:#34C759">' + (minMonth?fmt(Math.min(...activeTotals)):'—') + '</div><div class="an-kpi-sub">' + (minMonth?minMonth.label:'') + '</div></div>' +
+      '<div class="an-kpi"><div class="an-kpi-label">Lowest cycle</div><div class="an-kpi-val" style="color:var(--green)">' + (minMonth?fmt(Math.min(...activeTotals)):'—') + '</div><div class="an-kpi-sub">' + (minMonth?minMonth.label:'') + '</div></div>' +
     '</div>';
 
   // Line chart
@@ -7961,7 +7985,7 @@ function buildCatTransactionRows(cat, cycleExps) {
     const dateLabel = d.toLocaleDateString('en-AU', {day:'numeric', month:'short'});
     const amtColor = isCovered ? 'var(--muted)' : 'var(--red)';
     let sub = '';
-    if (isCovered) sub = '<span style="font-size:9px;color:#34C759;margin-left:4px">💚 covered</span>';
+    if (isCovered) sub = '<span style="font-size:9px;color:var(--green);margin-left:4px">💚 covered</span>';
     else if (isSplit) sub = '<span style="font-size:9px;color:#f0a860;margin-left:4px">split</span>';
     return '<div style="display:grid;grid-template-columns:1fr 80px 80px 70px 16px;align-items:center;padding:5px 14px;border-top:1px solid rgba(128,128,128,0.12)">' +
       '<div style="grid-column:1/3;min-width:0;padding-right:8px">' +
@@ -8030,7 +8054,7 @@ function buildSavingsCatTransactionRows(cat, allExpenses) {
         '<div style="grid-column:1/3;min-width:0;padding-right:8px">' +
           '<div style="font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
             (e.name || cat.name) +
-            '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:600">' + (isSplit ? 'SPLIT' : 'COVERED') + '</span>' +
+            '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:600">' + (isSplit ? 'SPLIT' : 'COVERED') + '</span>' +
           '</div>' +
           '<div style="font-size:10px;color:var(--muted)">' + dateLabel + (isSplit ? ' · ' + fmt(e.goalCoveredAmount) + ' from goal' : '') + '</div>' +
         '</div>' +
@@ -8164,7 +8188,7 @@ function renderGoals() {
     '<div style="font-size:14px;font-weight:700;letter-spacing:-0.3px;color:' + tSpentColor + '">' + fmt(totalSpent) + '</div></div>' +
     // Savings target
     '<div style="background:var(--surface);border-radius:var(--r);padding:9px 10px"><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px;display:flex;align-items:center;gap:2px">Savings target<span style="position:relative;display:inline-flex;align-items:center"><i class="spendly-tip-icon" onclick="event.stopPropagation();showTip(\'tip-budget-saved\')">i</i><div class="spendly-tip-box" id="tip-budget-saved" style="right:0;left:auto;transform:none;width:220px">Your recurring savings plan for this cycle — everything scheduled to be set aside, both already fired and still upcoming. What you\'re actually on track to save (after any overspend) is shown below the pills.</div></span></div>' +
-    '<div style="font-size:14px;font-weight:700;letter-spacing:-0.3px;color:#34C759">' + fmt(upcomingRecSavingsTotal) + '</div></div>' +
+    '<div style="font-size:14px;font-weight:700;letter-spacing:-0.3px;color:var(--green)">' + fmt(upcomingRecSavingsTotal) + '</div></div>' +
     // Free to spend
     '<div style="background:var(--surface);border-radius:var(--r);padding:9px 10px"><div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px;display:flex;align-items:center;gap:2px">Free<span style="position:relative;display:inline-flex;align-items:center"><i class="spendly-tip-icon" onclick="event.stopPropagation();showTip(\'tip-budget-free\')">i</i><div class="spendly-tip-box" id="tip-budget-free" style="right:0;left:auto;transform:none;width:220px">Your real spending headroom: Budget minus what you\'ve spent and all savings committed this cycle.</div></span></div>' +
     '<div style="font-size:14px;font-weight:700;letter-spacing:-0.3px;color:' + freeColor + '">' + (freeToSpend<0?'-':'') + fmt(Math.abs(freeToSpend)) + '</div></div>' +
@@ -8194,7 +8218,7 @@ function renderGoals() {
     const _uncoveredGap = Math.max(0, _gap - _upcomingAdjustable);
     html += '<div style="background:rgba(52,199,89,0.08);border:1.5px solid rgba(52,199,89,0.25);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:11px;line-height:1.6;color:var(--muted)">' +
       '💚 <strong style="color:var(--text)">' + fmt(upcomingRecSavingsTotal) + '</strong> savings target · ' +
-      '<span style="color:#34C759">' + fmt(firedRecSavingsTotal) + ' fired</span>' +
+      '<span style="color:var(--green)">' + fmt(firedRecSavingsTotal) + ' fired</span>' +
       (upcomingRecSavingsOnly > 0 ? ' · <span style="color:var(--muted)">' + fmt(upcomingRecSavingsOnly) + ' upcoming</span>' : '') +
       (_protectedUpcoming > 0.005 ? ' · <span style="color:var(--accent)">🔒 ' + fmt(_protectedUpcoming) + ' protected</span>' : '') +
       (_gap > 0.005
@@ -8203,7 +8227,7 @@ function renderGoals() {
             (_uncoveredGap > 0.005 ? '<br><span style="color:var(--red)">⚠️ <strong>' + fmt(_uncoveredGap) + '</strong> of it can\'t come out of savings — you\'ll need to cover that from somewhere else.</span>' : '') +
           '</div>'
         : '<div style="margin-top:7px;padding-top:7px;border-top:1px solid rgba(52,199,89,0.2)">' +
-            '✓ On track to save your full <strong style="color:#34C759">' + fmt(upcomingRecSavingsTotal) + '</strong> target.' +
+            '✓ On track to save your full <strong style="color:var(--green)">' + fmt(upcomingRecSavingsTotal) + '</strong> target.' +
           '</div>') +
     '</div>';
   }
@@ -8267,7 +8291,7 @@ function renderGoals() {
       const isExpanded = _budgetExpandedCats.has(cat.id);
       html += '<div class="goal-row" onclick="toggleBudgetCat(\'' + cat.id + '\')" style="cursor:pointer;grid-template-columns:1fr 80px 80px 70px 16px">' +
         '<div class="goal-cat">' + cat.icon + ' ' + cat.name +
-          (catRecSavings[cat.id] ? '<div style="font-size:10px;color:#34C759;font-weight:400;margin-top:2px">💚 ' + fmt(catRecSavings[cat.id]) + ' saving this cycle</div>' : '') +
+          (catRecSavings[cat.id] ? '<div style="font-size:10px;color:var(--green);font-weight:400;margin-top:2px">💚 ' + fmt(catRecSavings[cat.id]) + ' saving this cycle</div>' : '') +
           (upcoming > 0 ? '<div style="font-size:10px;color:var(--muted);margin-top:1px">⏳ ' + fmt(upcoming) + ' upcoming</div>' : '') +
         '</div>' +
         '<div class="goal-num" style="color:var(--muted)">' + (budget>0?fmt(budget):'—') + '</div>' +
@@ -8328,7 +8352,7 @@ function renderGoals() {
         + '<div class="goal-cat">' + cat.icon + ' ' + cat.name
           + '<div style="font-size:10px;color:var(--muted);font-weight:400;margin-top:2px">' + goalNames + '</div>'
         + '</div>'
-        + '<div class="goal-num" style="color:#34C759;font-weight:600">' + fmt(goalBalance) + '</div>'
+        + '<div class="goal-num" style="color:var(--green);font-weight:600">' + fmt(goalBalance) + '</div>'
         + '<div class="goal-num" style="color:' + (thisCycle>0?'#34C759':'var(--muted)') + ';font-weight:' + (thisCycle>0?'600':'400') + '">' + (thisCycle>0?fmt(thisCycle):'\u2014') + '</div>'
         + '<div class="goal-num" style="color:' + (covered>0?'#34C759':'var(--muted)') + ';font-weight:' + (covered>0?'600':'400') + '">' + (covered>0?fmt(covered):'\u2014') + '</div>'
         + '<div style="text-align:center;font-size:10px;color:var(--muted)">' + (isExpSav ? '▲' : '▼') + '</div>'
@@ -8337,8 +8361,8 @@ function renderGoals() {
     });
     html += '<div class="goals-subtotal">'
       + '<span>Total</span>'
-      + '<span style="color:#34C759">' + fmt(totalGoalBal) + '</span>'
-      + '<span style="color:#34C759">' + fmt(totalThisCycle) + '</span>'
+      + '<span style="color:var(--green)">' + fmt(totalGoalBal) + '</span>'
+      + '<span style="color:var(--green)">' + fmt(totalThisCycle) + '</span>'
       + '<span style="color:' + (totalCovered>0?'#34C759':'var(--muted)') + '">' + (totalCovered>0?fmt(totalCovered):'\u2014') + '</span>'
       + '</div>'
     + '</div>';
@@ -8930,7 +8954,7 @@ function _populateLinkedGoalDropdown(selectedIds) {
   }
   wrap.innerHTML = goals.map(g =>
     '<div onclick="_toggleLinkedGoal(\'' + g.id + '\')" style="display:flex;align-items:center;gap:10px;padding:8px 4px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none">' +
-      '<div id="catGoalChk_' + g.id + '" style="width:20px;height:20px;border-radius:5px;border:2px solid ' + (selected.includes(g.id)?'var(--accent)':'var(--border)') + ';background:' + (selected.includes(g.id)?'var(--accent)':'var(--surface)') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;color:#fff">' + (selected.includes(g.id)?'✓':'') + '</div>' +
+      '<div id="catGoalChk_' + g.id + '" style="width:20px;height:20px;border-radius:5px;border:2px solid ' + (selected.includes(g.id)?'var(--accent)':'var(--border)') + ';background:' + (selected.includes(g.id)?'var(--accent)':'var(--surface)') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;color:var(--on-accent)">' + (selected.includes(g.id)?'✓':'') + '</div>' +
       '<span style="font-size:16px">' + (g.icon||'💰') + '</span>' +
       '<span style="font-size:13px;font-weight:500">' + g.name + '</span>' +
     '</div>'
@@ -9011,7 +9035,7 @@ function openMergeCategory() {
       '<div id="mergePreview" style="font-size:12px;color:var(--muted);background:var(--surface2);border-radius:10px;padding:12px;margin-bottom:14px;line-height:1.5"></div>' +
       '<div style="display:flex;gap:8px">' +
         '<button onclick="document.getElementById(\'mergeCatModal\').remove()" style="flex:1;background:var(--surface2);color:var(--text);border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer">Cancel</button>' +
-        '<button id="mergeConfirmBtn" style="flex:1;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Merge</button>' +
+        '<button id="mergeConfirmBtn" style="flex:1;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Merge</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(overlay);
@@ -9280,7 +9304,7 @@ function _updateTxGoalInfo() {
   const fmtB = n => '$' + Math.abs(n).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
   if (_txType === 'saving') {
     const newBal = balance + (parseFloat(document.getElementById('expAmount').value)||0);
-    infoEl.innerHTML = '💚 Depositing into <strong style="color:var(--text)">' + goal.icon + ' ' + goal.name + '</strong><br>Current balance: ' + fmtB(balance) + ' · Will become: <strong style="color:#34C759">' + fmtB(newBal) + '</strong><br><span style="color:var(--accent)">Also deducts from your monthly budget.</span>';
+    infoEl.innerHTML = '💚 Depositing into <strong style="color:var(--text)">' + goal.icon + ' ' + goal.name + '</strong><br>Current balance: ' + fmtB(balance) + ' · Will become: <strong style="color:var(--green)">' + fmtB(newBal) + '</strong><br><span style="color:var(--accent)">Also deducts from your monthly budget.</span>';
   } else {
     const amt = parseFloat(document.getElementById('expAmount').value) || 0;
     // When editing, if existing expense was already fully covered use that coverage amount
@@ -9288,7 +9312,7 @@ function _updateTxGoalInfo() {
     const existingCovered = editingExp ? (editingExp.goalCoveredAmount || 0) : 0;
     const effectiveBalance = balance + existingCovered; // add back what was already covered
     if ((effectiveBalance >= amt || existingCovered >= amt) && amt > 0) {
-      infoEl.innerHTML = '💚 Full amount covered by <strong style="color:var(--text)">' + goal.icon + ' ' + goal.name + '</strong><br><span style="color:#34C759">Budget unaffected.</span>';
+      infoEl.innerHTML = '💚 Full amount covered by <strong style="color:var(--text)">' + goal.icon + ' ' + goal.name + '</strong><br><span style="color:var(--green)">Budget unaffected.</span>';
     } else if (effectiveBalance > 0 && amt > 0) {
       const shortfall = amt - effectiveBalance;
       infoEl.innerHTML = '<strong style="color:var(--orange)">Split transaction!</strong> ' + fmtB(effectiveBalance) + ' from <strong style="color:var(--text)">' + goal.icon + ' ' + goal.name + '</strong> + ' + fmtB(shortfall) + ' from budget.';
@@ -9455,7 +9479,7 @@ function onSavingGoalChange() {
   infoEl.style.display = '';
   infoEl.innerHTML = '💚 Saving into <strong style="color:var(--text)">' + (goal.icon||'💰') + ' ' + goal.name + '</strong><br>' +
     'Current balance: ' + fmt2(balance) +
-    (amt > 0 ? ' · After deposit: <strong style="color:#34C759">' + fmt2(newBal) + '</strong>' : '');
+    (amt > 0 ? ' · After deposit: <strong style="color:var(--green)">' + fmt2(newBal) + '</strong>' : '');
 }
 
 function saveSaving() {
@@ -10633,7 +10657,7 @@ function renderRecycling() {
     '</div>' +
     '<div style="background:var(--surface);border-radius:var(--r);padding:14px">' +
       '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:5px">Avg per trip</div>' +
-      '<div style="font-size:26px;font-weight:700;letter-spacing:-1px;color:#34C759">' + (totalTripCount > 0 ? fmt(avg) : '—') + '</div>' +
+      '<div style="font-size:26px;font-weight:700;letter-spacing:-1px;color:var(--green)">' + (totalTripCount > 0 ? fmt(avg) : '—') + '</div>' +
       '<div style="font-size:11px;color:var(--muted);margin-top:3px">' + (totalTripCount > 0 ? '~' + avgContainers + ' containers' : 'per visit') + '</div>' +
     '</div>' +
   '</div>';
@@ -10815,7 +10839,7 @@ function renderRecurringSavingsPane() {
   const todayDateStr = todayStr();
   const fmtAmt = n => '$' + n.toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2});
 
-  let html = '<button onclick="openAddRecurringSaving()" style="width:100%;background:rgba(52,199,89,0.1);color:#34C759;border:2px solid rgba(52,199,89,0.3);border-radius:var(--r);padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:8px">+ New recurring saving</button>';
+  let html = '<button onclick="openAddRecurringSaving()" style="width:100%;background:rgba(52,199,89,0.1);color:var(--green);border:2px solid rgba(52,199,89,0.3);border-radius:var(--r);padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:8px">+ New recurring saving</button>';
 
   // ── Pending payments summary ──────────────────────────────────────────
   const allPending = (state.pendingPayments||[]).filter(p => p.status === 'pending')
@@ -10837,7 +10861,7 @@ function renderRecurringSavingsPane() {
         '</div>' +
         '<div style="display:flex;align-items:center;gap:6px">' +
           '<div style="font-size:14px;font-weight:700;color:var(--orange)">' + fmt(p.amount) + '</div>' +
-          '<button data-pid="' + p.id + '" onclick="payPendingItem(this.dataset.pid);renderContent()" style="font-size:11px;font-weight:600;color:#fff;background:var(--accent);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:pointer">Pay</button>' +
+          '<button data-pid="' + p.id + '" onclick="payPendingItem(this.dataset.pid);renderContent()" style="font-size:11px;font-weight:600;color:var(--on-accent);background:var(--accent);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:pointer">Pay</button>' +
         '</div>' +
       '</div>';
     });
@@ -10862,16 +10886,16 @@ function renderRecurringSavingsPane() {
       html += '<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;' + (i>0?'border-top:1px solid var(--surface2)':'') + ';cursor:pointer" onclick="openEditRecurringSaving(\'' + u.r.id + '\')">' +
         '<div style="width:38px;height:38px;border-radius:10px;background:rgba(52,199,89,0.12);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">' + (u.goal ? u.goal.icon : '💰') + '</div>' +
         '<div style="flex:1;min-width:0">' +
-          '<div style="font-size:13px;font-weight:600">' + u.r.name + (alreadyFired ? ' <span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:1px 5px;font-weight:700">DONE</span>' : '') + '</div>' +
+          '<div style="font-size:13px;font-weight:600">' + u.r.name + (alreadyFired ? ' <span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:1px 5px;font-weight:700">DONE</span>' : '') + '</div>' +
           '<div style="font-size:11px;color:' + (isToday?'#34C759':'var(--muted)') + '">' + dueStr + (u.goal ? ' · ' + u.goal.name : '') + '</div>' +
         '</div>' +
-        '<div style="font-size:13px;font-weight:700;color:#34C759;flex-shrink:0">+' + fmtAmt(u.r.amount) + '</div>' +
+        '<div style="font-size:13px;font-weight:700;color:var(--green);flex-shrink:0">+' + fmtAmt(u.r.amount) + '</div>' +
       '</div>';
     });
     const upcomingTotal = upcoming.reduce((s,u) => s + u.r.amount, 0);
     html += '<div style="padding:10px 14px;border-top:1px solid var(--surface2);display:flex;justify-content:space-between;align-items:center;font-size:12px">' +
       '<span style="color:var(--muted)">Total this cycle</span>' +
-      '<span style="font-weight:700;color:#34C759">+' + fmtAmt(upcomingTotal) + '</span>' +
+      '<span style="font-weight:700;color:var(--green)">+' + fmtAmt(upcomingTotal) + '</span>' +
     '</div>';
     html += '</div>';
   }
@@ -10902,10 +10926,10 @@ function renderRecurringSavingsPane() {
       '<div style="width:38px;height:38px;border-radius:10px;background:rgba(52,199,89,0.12);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">' + (goal ? goal.icon : '💰') + '</div>' +
       '<div style="flex:1;min-width:0">' +
         '<div style="font-size:13px;font-weight:600">' + r.name + (!isActive ? '<span style="font-size:10px;color:var(--orange);font-weight:400"> · Paused</span>' : '') + '</div>' +
-        '<div style="font-size:11px;color:' + (isDueToday?'#34C759':'var(--muted)') + '">' + freqLabel + ' · Next: ' + nextStr + (isDueToday ? ' <span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:1px 5px;font-weight:700">TODAY</span>' : '') + '</div>' +
+        '<div style="font-size:11px;color:' + (isDueToday?'#34C759':'var(--muted)') + '">' + freqLabel + ' · Next: ' + nextStr + (isDueToday ? ' <span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:1px 5px;font-weight:700">TODAY</span>' : '') + '</div>' +
       '</div>' +
       '<div style="text-align:right;flex-shrink:0">' +
-        '<div style="font-size:13px;font-weight:600;color:#34C759">+' + fmtAmt(r.amount) + '</div>' +
+        '<div style="font-size:13px;font-weight:600;color:var(--green)">+' + fmtAmt(r.amount) + '</div>' +
         '<div style="font-size:10px;color:var(--muted)">' + (goal ? goal.name : '—') + '</div>' +
       '</div>' +
     '</div>';
@@ -10916,7 +10940,7 @@ function renderRecurringSavingsPane() {
   html += '<div style="padding:10px 14px;border-top:1px solid var(--surface2)">' +
     '<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:4px">' +
       '<span style="font-weight:600">Estimated monthly total</span>' +
-      '<span style="font-weight:800;color:#34C759">+' + fmtAmt(monthlyTotal) + '</span>' +
+      '<span style="font-weight:800;color:var(--green)">+' + fmtAmt(monthlyTotal) + '</span>' +
     '</div>' +
     '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px">' +
       '<span style="color:var(--muted)">Sum of one occurrence each</span>' +
@@ -10964,7 +10988,7 @@ function openReallocate(fromGoalId) {
       '<input type="number" inputmode="decimal" id="reallocAmt" placeholder="0.00" step="0.01" min="0" max="' + fromBal + '" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:18px;font-family:var(--font);padding:12px 14px;outline:none;margin-bottom:14px;box-sizing:border-box">' +
       '<label style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em">To goal</label>' +
       '<select id="reallocToGoal" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:var(--font);padding:12px 14px;outline:none;margin-bottom:16px;box-sizing:border-box">' + goalOptions + '</select>' +
-      '<button onclick="confirmReallocate(\'' + fromGoalId + '\')" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px">Reallocate</button>' +
+      '<button onclick="confirmReallocate(\'' + fromGoalId + '\')" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px">Reallocate</button>' +
       '<button onclick="document.getElementById(\'reallocateSheet\').remove()" style="width:100%;background:none;border:none;color:var(--muted);padding:10px;font-size:14px;font-family:var(--font);cursor:pointer">Cancel</button>' +
     '</div>';
   document.body.appendChild(sheet);
@@ -11030,7 +11054,7 @@ function openSavingsHistory(catId, subId) {
         const _bal = _cat ? totalSavedForCat(catId) : 1;
         const _closed = _cat && _cat.status === 'closed';
         if (_closed) {
-          return '<button onclick="document.getElementById(\'savingsActionSheet\').remove();reopenGoal(\''+catId+'\')" style="width:100%;background:rgba(52,199,89,0.08);border:1px solid rgba(52,199,89,0.25);border-radius:12px;padding:14px 16px;font-size:15px;font-weight:500;font-family:var(--font);cursor:pointer;text-align:left;margin-bottom:8px;display:flex;align-items:center;gap:12px;color:#34C759"><span style="font-size:20px">🔓</span> Reopen goal</button>';
+          return '<button onclick="document.getElementById(\'savingsActionSheet\').remove();reopenGoal(\''+catId+'\')" style="width:100%;background:rgba(52,199,89,0.08);border:1px solid rgba(52,199,89,0.25);border-radius:12px;padding:14px 16px;font-size:15px;font-weight:500;font-family:var(--font);cursor:pointer;text-align:left;margin-bottom:8px;display:flex;align-items:center;gap:12px;color:var(--green)"><span style="font-size:20px">🔓</span> Reopen goal</button>';
         } else if (_bal <= 0.005) {
           return '<button onclick="document.getElementById(\'savingsActionSheet\').remove();closeGoal(\''+catId+'\')" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;font-size:15px;font-weight:500;font-family:var(--font);cursor:pointer;text-align:left;margin-bottom:8px;display:flex;align-items:center;gap:12px;color:var(--muted)"><span style="font-size:20px">🔒</span> Close goal</button>';
         }
@@ -11567,7 +11591,7 @@ function renderSavings() {
     html += '<div style="display:flex;align-items:center;gap:12px;padding:14px;background:' + cat.color + '18;border-bottom:1px solid ' + cat.color + '22">' +
       '<div style="font-size:28px;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;width:36px" onclick="openEditSavingsCat(\''+cat.id+'\')">'+cat.icon+'</div>' +
       '<div style="flex:1;min-width:0;cursor:pointer" onclick="openEditSavingsCat(\''+cat.id+'\')">' +
-        '<div style="font-size:15px;font-weight:700">'+cat.name+(cat.reachedAt ? ' <span style="font-size:10px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:6px;padding:2px 6px;font-weight:600;vertical-align:middle">🎉 Reached</span>' : '')+'</div>' +
+        '<div style="font-size:15px;font-weight:700">'+cat.name+(cat.reachedAt ? ' <span style="font-size:10px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:6px;padding:2px 6px;font-weight:600;vertical-align:middle">🎉 Reached</span>' : '')+'</div>' +
         (cat.goalDate ? '<div style="font-size:11px;color:var(--muted);margin-top:1px">Goal: '+fmtGoalDate(cat.goalDate)+(catDays!==null?' · '+(catDays>0?catDays+' days left':catDays===0?'Today!':'Overdue'):'')+'</div>' : '') +
       '</div>' +
       '<div style="text-align:right;flex-shrink:0;margin-right:8px">' +
@@ -11786,7 +11810,7 @@ function renderSavings() {
       html += '<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;' + (i > 0 ? 'border-top:1px solid var(--surface2)' : '') + ';cursor:pointer" data-cid="' + cat.id + '" onclick="openEditSavingsCat(this.dataset.cid)">' +
         '<div style="width:38px;height:38px;border-radius:10px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">' + cat.icon + '</div>' +
         '<div style="flex:1;min-width:0">' +
-          '<div style="font-size:14px;font-weight:600;color:var(--muted)">' + cat.name + (cat.reachedAt ? ' <span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:6px;padding:1px 5px;font-weight:600">🎉 Reached</span>' : '') + '</div>' +
+          '<div style="font-size:14px;font-weight:600;color:var(--muted)">' + cat.name + (cat.reachedAt ? ' <span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:6px;padding:1px 5px;font-weight:600">🎉 Reached</span>' : '') + '</div>' +
           '<div style="font-size:10px;color:var(--muted);margin-top:1px">Closed</div>' +
         '</div>' +
         '<div style="text-align:right;flex-shrink:0">' +
@@ -12671,7 +12695,7 @@ function openEditOffsetTx(id) {
       '<input type="date" id="offsetEditDate" value="' + tx.date + '" style="flex:1;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--font);padding:8px 10px;outline:none">' +
     '</div>' +
     '<div style="display:flex;gap:6px">' +
-      '<button onclick="saveOffsetEditTx(\'' + id + '\')" style="flex:1;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Save</button>' +
+      '<button onclick="saveOffsetEditTx(\'' + id + '\')" style="flex:1;background:var(--accent);color:var(--on-accent);border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Save</button>' +
       '<button onclick="deleteOffsetEditTx(\'' + id + '\')" style="background:rgba(255,59,48,0.15);color:var(--red);border:none;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600;font-family:var(--font);cursor:pointer">Delete</button>' +
       '<button onclick="cancelOffsetEdit()" style="background:var(--surface2);color:var(--muted);border:none;border-radius:8px;padding:10px 14px;font-size:13px;font-family:var(--font);cursor:pointer">Cancel</button>' +
     '</div>';
@@ -12732,7 +12756,7 @@ function restoreOffsetAddForm() {
     '</div>' +
     '<div style="display:flex;gap:6px">' +
       '<input type="date" id="offsetSheetDate" value="' + todayStr() + '" style="flex:1;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--font);padding:8px 10px;outline:none">' +
-      '<button onclick="saveOffsetSheetTx()" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;flex-shrink:0">Add</button>' +
+      '<button onclick="saveOffsetSheetTx()" style="background:var(--accent);color:var(--on-accent);border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;flex-shrink:0">Add</button>' +
     '</div>';
   // Re-init type state
   setOffsetSheetType(_offsetSheetType || 'deposit');
@@ -12980,8 +13004,8 @@ function renderMortgage() {
         '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:6px">How we calculated this</div>' +
         '<div style="display:grid;grid-template-columns:1fr auto;gap:3px 12px;font-size:12px">' +
           '<span style="color:var(--muted)">Balance on ' + anchorDateStr + '</span><span style="font-weight:600;text-align:right">' + fmtF(est.anchorBalance) + '</span>' +
-          (est.totalRepayments > 0 ? '<span style="color:var(--muted)">Repayments since</span><span style="font-weight:600;color:#34C759;text-align:right">-' + fmtF(est.totalRepayments) + '</span>' : '') +
-          (est.totalExtras > 0 ? '<span style="color:var(--muted)">Extra repayments</span><span style="font-weight:600;color:#34C759;text-align:right">-' + fmtF(est.totalExtras) + '</span>' : '') +
+          (est.totalRepayments > 0 ? '<span style="color:var(--muted)">Repayments since</span><span style="font-weight:600;color:var(--green);text-align:right">-' + fmtF(est.totalRepayments) + '</span>' : '') +
+          (est.totalExtras > 0 ? '<span style="color:var(--muted)">Extra repayments</span><span style="font-weight:600;color:var(--green);text-align:right">-' + fmtF(est.totalExtras) + '</span>' : '') +
         '</div>' +
         '<div style="margin-top:8px;font-size:11px;color:var(--muted);line-height:1.5">Interest is not added here — it\'s already in your bank balance. Update the anchor balance periodically in <button onclick="openMortgageSettings()" style="background:none;border:none;color:var(--accent);font-size:11px;font-family:var(--font);cursor:pointer;padding:0">Edit details</button> for best accuracy.</div>' +
       '</div>'
@@ -13231,7 +13255,7 @@ function renderMortgage() {
         const gapWk = _cross.min - _fc.actual;
         fh += '<div style="padding:10px 12px;background:rgba(255,149,0,0.08);border:1px solid rgba(255,149,0,0.25);border-radius:10px;margin-bottom:10px;font-size:12px;line-height:1.5">⚠️ Your ' + fmt(_fc.actual) + '/wk is overtaken at <strong>+' + _cross.k + ' rise' + (_cross.k !== 1 ? 's' : '') + '</strong> (' + _cross.rate + '%) → minimum <strong>' + fmt(_cross.min) + '/wk</strong>, a <strong style="color:var(--orange)">+' + fmt(gapWk * 52 / 12) + '/mo</strong> gap to cover.</div>';
       } else {
-        fh += '<div style="padding:10px 12px;background:rgba(52,199,89,0.08);border:1px solid rgba(52,199,89,0.25);border-radius:10px;margin-bottom:10px;font-size:12px;line-height:1.5;color:#34C759">✓ Even +' + _fc.rows.length + ' rises stays under your ' + fmt(_fc.actual) + '/wk — your current payment keeps you covered.</div>';
+        fh += '<div style="padding:10px 12px;background:rgba(52,199,89,0.08);border:1px solid rgba(52,199,89,0.25);border-radius:10px;margin-bottom:10px;font-size:12px;line-height:1.5;color:var(--green)">✓ Even +' + _fc.rows.length + ' rises stays under your ' + fmt(_fc.actual) + '/wk — your current payment keeps you covered.</div>';
       }
     }
     fh += '<div style="display:grid;grid-template-columns:auto 1fr auto;gap:5px 10px;align-items:center;font-size:12px">' +
@@ -13994,7 +14018,7 @@ function updateRecOffsetVisibility() {
   if (cat && cat.autoOffset) {
     sec.style.display = 'block';
     sec.innerHTML = '<div style="display:flex;align-items:center;gap:10px;opacity:0.5">' +
-      '<div style="width:22px;height:22px;border-radius:6px;background:var(--accent);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;flex-shrink:0">✓</div>' +
+      '<div style="width:22px;height:22px;border-radius:6px;background:var(--accent);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--on-accent);flex-shrink:0">✓</div>' +
       '<div><div style="font-size:13px;font-weight:600">Auto-deduct from offset</div>' +
       '<div style="font-size:11px;color:var(--muted);margin-top:2px">Enabled via category setting — applies to all transactions in this category</div></div>' +
       '</div>';
@@ -14003,7 +14027,7 @@ function updateRecOffsetVisibility() {
     // Show the manual toggle for any category
     sec.style.display = 'block';
     sec.innerHTML = '<div style="display:flex;align-items:center;gap:10px">' +
-      '<div id="recOffsetCheck" onclick="toggleRecOffset()" style="width:22px;height:22px;border-radius:6px;background:' + (recOffsetState?'var(--accent)':'var(--surface3)') + ';border:2px solid ' + (recOffsetState?'var(--accent)':'var(--border)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:#fff;flex-shrink:0">' + (recOffsetState?'✓':'') + '</div>' +
+      '<div id="recOffsetCheck" onclick="toggleRecOffset()" style="width:22px;height:22px;border-radius:6px;background:' + (recOffsetState?'var(--accent)':'var(--surface3)') + ';border:2px solid ' + (recOffsetState?'var(--accent)':'var(--border)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:var(--on-accent);flex-shrink:0">' + (recOffsetState?'✓':'') + '</div>' +
       '<div><div style="font-size:13px;font-weight:600">Auto-deduct from offset account</div>' +
       '<div style="font-size:11px;color:var(--muted);margin-top:2px">When this expense fires, automatically log a withdrawal from your offset account for the same amount and date</div></div>' +
       '</div>';
@@ -15381,7 +15405,7 @@ function openRecurringList() {
       const isOverdue = next && next < new Date(todayStr_ + 'T00:00:00');
       const autoOffsetBadge = r.autoOffset ? '<span style="font-size:9px;background:rgba(79,142,247,0.15);color:var(--accent);border-radius:4px;padding:2px 5px;font-weight:700;margin-left:4px">🏦 AUTO</span>' : '';
       const pausedBadge = r.active===false ? '<span style="font-size:10px;color:var(--orange);font-weight:400"> · Paused</span>' : '';
-      const dueBadge = isDueToday ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:#34C759;border-radius:4px;padding:2px 5px;font-weight:700;margin-left:4px">TODAY</span>' : '';
+      const dueBadge = isDueToday ? '<span style="font-size:9px;background:rgba(52,199,89,0.15);color:var(--green);border-radius:4px;padding:2px 5px;font-weight:700;margin-left:4px">TODAY</span>' : '';
       return '<div class="list-item" style="justify-content:space-between;margin-bottom:8px">' +
         '<div style="display:flex;align-items:center;gap:12px;flex:1;min-width:0">' +
           '<div class="cat-icon">'+(cat?cat.icon:'❓')+'</div>' +
@@ -15941,7 +15965,7 @@ function showDeferredItemsModal() {
     '<div class="modal-sheet" style="max-width:380px;max-height:85vh;overflow-y:auto;box-sizing:border-box">' +
       '<div style="font-size:16px;font-weight:700;margin-bottom:12px">📅 Deferred charges</div>' +
       body +
-      '<button onclick="document.getElementById(\'deferredItemsModal\').remove()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Got it</button>' +
+      '<button onclick="document.getElementById(\'deferredItemsModal\').remove()" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Got it</button>' +
     '</div>';
   document.body.appendChild(overlay);
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
@@ -16027,7 +16051,7 @@ function renderInvestor() {
     '<div style="display:flex;border-radius:8px;overflow:hidden;height:12px;margin-bottom:12px">' +
       '<div style="width:50%;background:#4F8EF7"></div>' +
       '<div style="width:30%;background:#f0a860"></div>' +
-      '<div style="width:20%;background:#34C759"></div>' +
+      '<div style="width:20%;background:var(--green)"></div>' +
     '</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">' +
       _allocCard('50% Needs', fmtI(needs), '#4F8EF7', 'Rent, groceries, utilities, transport') +
@@ -16043,7 +16067,7 @@ function renderInvestor() {
     '<div style="display:flex;border-radius:8px;overflow:hidden;height:12px;margin-bottom:12px">' +
       '<div style="width:60%;background:#4F8EF7"></div>' +
       '<div style="width:10%;background:#f060b0"></div>' +
-      '<div style="width:20%;background:#34C759"></div>' +
+      '<div style="width:20%;background:var(--green)"></div>' +
       '<div style="width:10%;background:#f0d860"></div>' +
     '</div>' +
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">' +
@@ -16203,10 +16227,10 @@ function _gcRecalcDeal() {
     bonusProgram: document.getElementById('gcBonusProgram')?.value || '',
     cashbackRefund: gcCashbackState,
   });
-  let h = '💸 Discount: <strong style="color:#34C759">' + fmt(d.discountAmount) + '</strong>' + (d.face > 0 ? ' (' + (d.pct||0) + '% of ' + fmt(d.face) + ')' : '') +
+  let h = '💸 Discount: <strong style="color:var(--green)">' + fmt(d.discountAmount) + '</strong>' + (d.face > 0 ? ' (' + (d.pct||0) + '% of ' + fmt(d.face) + ')' : '') +
           (d.fee > 0.005 ? '<br>🏷️ Fee: <strong style="color:var(--text)">' + fmt(d.fee) + '</strong>' : '') +
           '<br>💳 You pay' + (d.cashback ? ' upfront' : '') + ': <strong style="color:var(--text)">' + fmt(d.amountPaid) + '</strong>' +
-          (d.cashback && d.refundAmount > 0.005 ? '<br>↩️ Cashback to card: <strong style="color:#34C759">' + fmt(d.refundAmount) + '</strong> <span style="color:var(--muted)">(logged as a refund)</span>' : '') +
+          (d.cashback && d.refundAmount > 0.005 ? '<br>↩️ Cashback to card: <strong style="color:var(--green)">' + fmt(d.refundAmount) + '</strong> <span style="color:var(--muted)">(logged as a refund)</span>' : '') +
           (d.fee > 0.005 ? '<br>📈 Net saving: <strong style="color:' + (d.netSaving >= 0 ? '#34C759' : 'var(--red)') + '">' + (d.netSaving < 0 ? '−' : '') + fmt(Math.abs(d.netSaving)) + '</strong>' : '');
   const ptParts = [];
   if (d.basePoints > 0 && d.baseProgram) ptParts.push('<strong style="color:var(--accent)">' + d.basePoints.toLocaleString() + '</strong> ' + _gcProgLabel(d.baseProgram) + ' earned');
@@ -16884,7 +16908,7 @@ function renderGiftCards() {
   const _srcGroups = giftCardsBySource();
   if (_srcGroups.length) {
     const savingsChip = (v) => {
-      if (v > 0.005)  return '<span style="font-weight:700;color:#34C759">' + fmtF(v) + '</span>';
+      if (v > 0.005)  return '<span style="font-weight:700;color:var(--green)">' + fmtF(v) + '</span>';
       if (v < -0.005) return '<span style="font-weight:700;color:var(--red)">−' + fmtF(Math.abs(v)) + '</span>';
       return '<span style="color:var(--muted)">' + fmtF(0) + '</span>';
     };
@@ -16975,7 +16999,7 @@ function renderGiftCards() {
     const _d = computeGiftCardDeal(gc);
     if (_d.discountAmount > 0.005 || _d.fee > 0.005 || _d.totalPoints > 0 || gc.source || gc.purchaseDate) {
       const bits = [];
-      if (_d.discountAmount > 0.005) bits.push('💸 Saved <strong style="color:#34C759">' + fmtF(_d.discountAmount) + '</strong>' + (_d.pct ? ' (' + _d.pct + '%)' : ''));
+      if (_d.discountAmount > 0.005) bits.push('💸 Saved <strong style="color:var(--green)">' + fmtF(_d.discountAmount) + '</strong>' + (_d.pct ? ' (' + _d.pct + '%)' : ''));
       if (_d.fee > 0.005) bits.push('🏷️ ' + fmtF(_d.fee) + ' fee · Net <strong style="color:' + (_d.netSaving >= 0 ? '#34C759' : 'var(--red)') + '">' + (_d.netSaving < 0 ? '−' : '') + fmtF(Math.abs(_d.netSaving)) + '</strong>');
       if (_d.basePoints > 0 && _d.baseProgram) bits.push(_programIcon(_d.baseProgram, 13) + ' <strong style="color:var(--accent)">' + _d.basePoints.toLocaleString() + '</strong> ' + _gcProgLabel(_d.baseProgram));
       if (_d.bonusPoints > 0) bits.push((_d.bonusProgram ? _programIcon(_d.bonusProgram, 13) + ' ' : '⭐ ') + '<strong style="color:var(--accent)">' + _d.bonusPoints.toLocaleString() + '</strong> ' + (_d.bonusProgram ? _gcProgLabel(_d.bonusProgram) + ' ' : '') + 'bonus');
@@ -17122,7 +17146,7 @@ function openOffsetTxSheet() {
       '</div>' +
       '<div style="display:flex;gap:6px">' +
         '<input type="date" id="offsetSheetDate" style="flex:1;background:var(--surface);border:1.5px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--font);padding:8px 10px;outline:none">' +
-        '<button onclick="saveOffsetSheetTx()" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;flex-shrink:0">Add</button>' +
+        '<button onclick="saveOffsetSheetTx()" style="background:var(--accent);color:var(--on-accent);border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;flex-shrink:0">Add</button>' +
       '</div>' +
     '</div>' +
     // Transaction list
@@ -17564,7 +17588,7 @@ function showImportPreview(holdings) {
     '<div style="font-size:15px;font-weight:700;margin-bottom:4px">🤖 Import preview</div>' +
     '<div style="font-size:12px;color:var(--muted);margin-bottom:14px">' + holdings.length + ' holding' + (holdings.length!==1?'s':'') + ' found · review before importing</div>' +
     '<div style="max-height:50vh;overflow-y:auto;margin-bottom:14px">' + rows + '</div>' +
-    '<button onclick="confirmPortfolioImport()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px">✅ Import all holdings</button>' +
+    '<button onclick="confirmPortfolioImport()" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px">✅ Import all holdings</button>' +
     '<button class="btn-ghost" onclick="document.getElementById(\'importPreviewSheet\').remove()">Cancel</button>' +
   '</div>';
   sheet.addEventListener('click', e => { if(e.target===sheet) sheet.remove(); });
@@ -17645,7 +17669,7 @@ function renderPortfolio() {
       '<div class="empty-text">No holdings yet</div>' +
       '<div class="empty-sub">Add holdings manually or import from a screenshot</div>' +
       '</div>' +
-      '<button onclick="loadCiroPortfolio()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:8px;margin-bottom:8px">⚡ Load my portfolio (pre-filled)</button>' +
+      '<button onclick="loadCiroPortfolio()" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:8px;margin-bottom:8px">⚡ Load my portfolio (pre-filled)</button>' +
       '<button onclick="openPortfolioImport()" style="width:100%;background:var(--surface);border:1.5px solid var(--border);color:var(--muted);border-radius:14px;padding:12px;font-size:13px;font-weight:600;font-family:var(--font);cursor:pointer">🤖 Import from screenshots</button>';
     return;
   }
@@ -18953,7 +18977,7 @@ function renderAllocateSheet() {
       html += '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--surface2)">' +
         '<span style="font-size:18px">' + g.icon + '</span>' +
         '<div style="flex:1;font-size:13px;font-weight:500">' + g.name + '</div>' +
-        '<div style="font-size:13px;font-weight:700;color:#34C759">+' + fmtA(a.amount) + '</div>' +
+        '<div style="font-size:13px;font-weight:700;color:var(--green)">+' + fmtA(a.amount) + '</div>' +
         '<button data-idx="' + i + '" onclick="removeAllocation(this.dataset.idx)" style="font-size:11px;color:var(--red);background:none;border:none;cursor:pointer;padding:2px 6px;font-family:var(--font)">✕</button>' +
       '</div>';
     });
@@ -18975,7 +18999,7 @@ function renderAllocateSheet() {
     html += '<div style="display:flex;gap:8px;align-items:center">' +
       '<input type="number" id="allocateAmtInput" inputmode="decimal" placeholder="Amount" style="flex:1;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:var(--font);padding:10px 12px">' +
       '<button onclick="allocateAll()" style="background:none;border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-size:11px;font-weight:600;color:var(--muted);font-family:var(--font);cursor:pointer;white-space:nowrap">All</button>' +
-      '<button onclick="addAllocation()" style="background:var(--accent);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Add</button>' +
+      '<button onclick="addAllocation()" style="background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Add</button>' +
     '</div>';
     html += '</div>';
   }
@@ -18983,7 +19007,7 @@ function renderAllocateSheet() {
   // ── Confirm button ──
   if (_allocateAllocations.length > 0) {
     const totalToDeposit = _allocateAllocations.reduce((s,a) => s + a.amount, 0);
-    html += '<button onclick="confirmAllocations()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px">' +
+    html += '<button onclick="confirmAllocations()" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px">' +
       '💚 Deposit ' + fmtA(totalToDeposit) + ' to ' + _allocateAllocations.length + ' goal' + (_allocateAllocations.length!==1?'s':'') +
     '</button>';
   }
@@ -19737,11 +19761,11 @@ function renderReconciliationReview() {
   }
 
   function actionButton(label, onclick, style) {
-    return '<button onclick="' + onclick + '" style="background:' + (style||'var(--accent)') + ';color:#fff;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">' + label + '</button>';
+    return '<button onclick="' + onclick + '" style="background:' + (style||'var(--accent)') + ';color:var(--on-accent);border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">' + label + '</button>';
   }
 
   function resolvedBadge(text) {
-    return '<span style="font-size:12px;font-weight:700;color:#34C759;display:flex;align-items:center;gap:4px">✓ ' + text + '</span>';
+    return '<span style="font-size:12px;font-weight:700;color:var(--green);display:flex;align-items:center;gap:4px">✓ ' + text + '</span>';
   }
 
   let html = '<div id="reconcileScrollArea" style="flex:1;overflow-y:auto;padding:16px;padding-bottom:90px">';
@@ -20045,8 +20069,8 @@ function renderReconciliationReview() {
       '<div>' +
         '<div style="font-size:17px;font-weight:700">Statement reconciliation</div>' +
         (cycleLabel ? '<div style="font-size:12px;color:var(--accent);font-weight:600;margin-top:2px">📅 ' + cycleLabel + '</div>' : '') +
-        (cycleInfo && cycleInfo.reviewOnly ? '<div style="font-size:11px;color:#34C759;font-weight:700;margin-top:2px">✓ Already settled — review only (nothing will be charged)</div>' : '') +
-        (cycleInfo && cycleInfo.savedSummary ? '<div style="font-size:11px;color:#34C759;font-weight:600;margin-top:2px">📋 Closing balance ' + fmt(cycleInfo.savedSummary.closingBalance) + ' saved' + (cycleInfo.savedSummary.dueDate ? ' · due ' + fmtDateAU(cycleInfo.savedSummary.dueDate) : '') + '</div>' : '') +
+        (cycleInfo && cycleInfo.reviewOnly ? '<div style="font-size:11px;color:var(--green);font-weight:700;margin-top:2px">✓ Already settled — review only (nothing will be charged)</div>' : '') +
+        (cycleInfo && cycleInfo.savedSummary ? '<div style="font-size:11px;color:var(--green);font-weight:600;margin-top:2px">📋 Closing balance ' + fmt(cycleInfo.savedSummary.closingBalance) + ' saved' + (cycleInfo.savedSummary.dueDate ? ' · due ' + fmtDateAU(cycleInfo.savedSummary.dueDate) : '') + '</div>' : '') +
         (result.skippedAlreadyResolved > 0 ? '<div style="font-size:11px;color:var(--muted);margin-top:2px">' + result.skippedAlreadyResolved + ' credit' + (result.skippedAlreadyResolved!==1?'s':'') + ' already resolved from a previous reconciliation — not shown again</div>' : '') +
         (result.skippedPayments > 0 ? '<div style="font-size:11px;color:var(--muted);margin-top:2px">💳 ' + result.skippedPayments + ' statement payment' + (result.skippedPayments!==1?'s':'') + ' excluded — paying the balance isn’t reconciled</div>' : '') +
       '</div>' +
@@ -20055,7 +20079,7 @@ function renderReconciliationReview() {
     totalsBar +
     html +
     '<div style="position:fixed;bottom:0;left:0;right:0;padding:14px 16px;background:var(--bg);border-top:1px solid var(--surface2)">' +
-      '<button onclick="finishReconciliationReview()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Done reviewing</button>' +
+      '<button onclick="finishReconciliationReview()" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Done reviewing</button>' +
     '</div>';
 
   const newScrollArea = document.getElementById('reconcileScrollArea');
@@ -20093,7 +20117,7 @@ function openEditClosingBalance(ccAccountId) {
       <input type="number" id="closingBalanceMinPayment" value="${acct.minimumPayment !== undefined && acct.minimumPayment !== null ? acct.minimumPayment : ''}" style="width:100%;padding:10px 12px;border-radius:8px;border:1.5px solid var(--surface2);background:var(--surface);color:var(--text);font-size:14px;font-family:var(--font);box-sizing:border-box;margin-top:3px;margin-bottom:18px">
       <div style="display:flex;gap:10px">
         <button onclick="document.getElementById('closingBalanceModal').remove()" style="flex:1;padding:12px;border-radius:10px;border:1.5px solid var(--surface2);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer">Cancel</button>
-        <button onclick="saveClosingBalance('${ccAccountId}')" style="flex:2;padding:12px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Save</button>
+        <button onclick="saveClosingBalance('${ccAccountId}')" style="flex:2;padding:12px;border-radius:10px;border:none;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Save</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -20393,7 +20417,7 @@ function openEditSuperContrib(contribId) {
         <button onclick="document.getElementById('superContribModal').remove()"
           style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--surface2);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer">Cancel</button>
         <button onclick="saveEditSuperContrib('${contribId}')"
-          style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Save</button>
+          style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Save</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -20472,7 +20496,7 @@ function openUpdateSuperBalance(acctId) {
         <button onclick="document.getElementById('superBalModal').remove()"
           style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--surface2);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer">Cancel</button>
         <button onclick="confirmUpdateSuperBalance('${acctId}')"
-          style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Update</button>
+          style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Update</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -20569,7 +20593,7 @@ function buildSurplusShortfallPanelHtml(salaryAccountId, cycleOffset) {
     const addIds = JSON.stringify(additions.map(a => ({ id: a.p.id, newAmount: a.newAmount })));
     return summaryRows +
         '<div style="border-top:1px solid rgba(52,199,89,0.2);margin-top:4px;padding-top:8px;display:flex;justify-content:space-between;font-size:13px">' +
-          '<span style="font-weight:700;color:#34C759">✅ Surplus</span><span style="font-weight:800;color:#34C759">+' + fmt(surplus) + '</span>' +
+          '<span style="font-weight:700;color:var(--green)">✅ Surplus</span><span style="font-weight:800;color:var(--green)">+' + fmt(surplus) + '</span>' +
         '</div>' +
       '</div>' +
       '<div style="background:var(--surface);border-radius:8px;padding:10px 12px;margin-bottom:12px">' +
@@ -20577,10 +20601,10 @@ function buildSurplusShortfallPanelHtml(salaryAccountId, cycleOffset) {
         additions.map(a => {
           const goal = savingsCatById(a.p.goalId);
           const name = goal ? goal.icon + ' ' + goal.name : a.p.note || 'Saving';
-          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-top:1px solid var(--surface2)"><span style="font-size:12px;color:var(--text)">' + name + '</span><span style="font-size:12px"><span style="color:var(--muted)">' + fmt(a.p.amount) + '</span> → <span style="font-weight:700;color:#34C759">' + fmt(a.newAmount) + '</span></span></div>';
+          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-top:1px solid var(--surface2)"><span style="font-size:12px;color:var(--text)">' + name + '</span><span style="font-size:12px"><span style="color:var(--muted)">' + fmt(a.p.amount) + '</span> → <span style="font-weight:700;color:var(--green)">' + fmt(a.newAmount) + '</span></span></div>';
         }).join('') +
       '</div>' +
-      '<button data-additions="' + addIds.replace(/"/g, '&quot;') + '" onclick="distributeSurplus(this.dataset.additions);advancePayFlow()" style="width:100%;background:#34C759;color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Distribute surplus to goals</button>';
+      '<button data-additions="' + addIds.replace(/"/g, '&quot;') + '" onclick="distributeSurplus(this.dataset.additions);advancePayFlow()" style="width:100%;background:var(--green);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Distribute surplus to goals</button>';
   }
 
   if (surplus < -0.01 && eligiblePending.length > 0) {
@@ -20618,7 +20642,7 @@ function buildSurplusShortfallPanelHtml(salaryAccountId, cycleOffset) {
         '<span style="font-weight:700;color:var(--text)">Right on budget</span><span style="font-weight:800;color:var(--text)">' + fmt(surplus) + '</span>' +
       '</div>' +
     '</div>' +
-    '<button onclick="advancePayFlow()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Continue</button>';
+    '<button onclick="advancePayFlow()" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Continue</button>';
 }
 
 // ── Guided \"Pay credit cards\" flow ────────────────────────────────────────────
@@ -20773,7 +20797,7 @@ function renderPayCreditCardsFlow() {
       const on = flow._selected.has(a.id);
       rows += '<button onclick="payFlowToggleCardSelection(\'' + a.id + '\')" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;background:' + (on?'var(--accent-dim)':'var(--surface2)') + ';border:1.5px solid ' + (on?'var(--accent)':'var(--border)') + ';border-radius:12px;padding:14px;margin-bottom:10px;cursor:pointer;font-family:var(--font)">' +
         '<div style="display:flex;align-items:center;gap:10px">' +
-          '<div style="width:22px;height:22px;border-radius:6px;border:2px solid ' + (on?'var(--accent)':'var(--muted)') + ';background:' + (on?'var(--accent)':'transparent') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0">' + (on?'<span style="color:#fff;font-size:13px;font-weight:700">✓</span>':'') + '</div>' +
+          '<div style="width:22px;height:22px;border-radius:6px;border:2px solid ' + (on?'var(--accent)':'var(--muted)') + ';background:' + (on?'var(--accent)':'transparent') + ';display:flex;align-items:center;justify-content:center;flex-shrink:0">' + (on?'<span style="color:var(--on-accent);font-size:13px;font-weight:700">✓</span>':'') + '</div>' +
           '<div style="text-align:left"><div style="font-size:15px;font-weight:700;color:var(--text)">' + (a.icon||'💳') + ' ' + a.name + '</div></div>' +
         '</div>' +
         '<div style="font-size:15px;font-weight:700;color:var(--red)">' + fmt(owed) + '</div>' +
@@ -20786,7 +20810,7 @@ function renderPayCreditCardsFlow() {
       '<div style="font-size:20px;font-weight:700;margin-bottom:4px">Which cards do you want to pay?</div>' +
       '<div style="font-size:13px;color:var(--muted);margin-bottom:20px">Select one or more. You\'ll reconcile and pay each selected card in turn.</div>' +
       rows +
-      '<button ' + (selectedIds.length === 0 ? 'disabled' : '') + ' onclick="payFlowSelectCards([' + selectedIds.map(id=>"'"+id+"'").join(',') + '])" style="width:100%;background:' + (selectedIds.length?'var(--accent)':'var(--surface3)') + ';color:#fff;border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:' + (selectedIds.length?'pointer':'not-allowed') + ';margin-top:6px">Continue' + (selectedIds.length?' · ' + fmt(selTotal):'') + '</button>' +
+      '<button ' + (selectedIds.length === 0 ? 'disabled' : '') + ' onclick="payFlowSelectCards([' + selectedIds.map(id=>"'"+id+"'").join(',') + '])" style="width:100%;background:' + (selectedIds.length?'var(--accent)':'var(--surface3)') + ';color:var(--on-accent);border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:' + (selectedIds.length?'pointer':'not-allowed') + ';margin-top:6px">Continue' + (selectedIds.length?' · ' + fmt(selTotal):'') + '</button>' +
       '<button onclick="finishPayFlow()" style="width:100%;background:none;border:none;color:var(--muted);padding:10px;font-size:13px;font-family:var(--font);cursor:pointer;margin-top:6px">Cancel</button>';
   } else if (flow.step === 'more-cards') {
     // Some cards are still unpaid. Offer to pay them before distributing surplus, so
@@ -20807,7 +20831,7 @@ function renderPayCreditCardsFlow() {
       '<div style="font-size:20px;font-weight:700;margin-bottom:4px">' + owing.length + ' card' + (owing.length!==1?'s':'') + ' still ' + (owing.length!==1?'have':'has') + ' a balance</div>' +
       '<div style="font-size:13px;color:var(--muted);margin-bottom:20px">Pay ' + (owing.length!==1?'these':'this') + ' before distributing surplus — otherwise the leftover still includes money you owe on ' + (owing.length!==1?'them':'it') + '.</div>' +
       rows +
-      '<button onclick="payFlowSelectCards([' + owingIds.map(id=>"'"+id+"'").join(',') + '])" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:6px">Pay ' + (owing.length!==1?'these cards':'this card') + '</button>' +
+      '<button onclick="payFlowSelectCards([' + owingIds.map(id=>"'"+id+"'").join(',') + '])" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:6px">Pay ' + (owing.length!==1?'these cards':'this card') + '</button>' +
       '<button onclick="(function(){window._payFlow.step=\'distribute\';renderPayCreditCardsFlow();})()" style="width:100%;background:none;border:none;color:var(--muted);padding:12px;font-size:13px;font-family:var(--font);cursor:pointer;margin-top:4px">Skip — distribute anyway</button>';
   } else if (flow.step === 'reconcile') {
     const acct = accountById(flow.ccQueue[flow.cardIndex]);
@@ -20816,7 +20840,7 @@ function renderPayCreditCardsFlow() {
       '<div style="font-size:13px;color:var(--accent);font-weight:700;margin-bottom:6px">' + progressLabel + ' — Reconcile</div>' +
       '<div style="font-size:20px;font-weight:700;margin-bottom:4px">' + (acct.icon||'💳') + ' ' + acct.name + '</div>' +
       '<div style="font-size:13px;color:var(--muted);margin-bottom:20px">Currently tracked as ' + fmt(owed) + ' owed. Reconciling against the real statement catches anything missed or already refunded before you pay.</div>' +
-      '<button onclick="openStatementUpload(\'' + acct.id + '\')" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:10px">📄 Reconcile statement</button>' +
+      '<button onclick="openStatementUpload(\'' + acct.id + '\')" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:10px">📄 Reconcile statement</button>' +
       '<button onclick="skipReconcileStepInPayFlow()" style="width:100%;background:none;border:none;color:var(--muted);padding:10px;font-size:13px;font-family:var(--font);cursor:pointer">Skip — already reconciled</button>';
   } else if (flow.step === 'pay') {
     const acct = accountById(flow.ccQueue[flow.cardIndex]);
@@ -20838,7 +20862,7 @@ function renderPayCreditCardsFlow() {
         '<div style="font-size:18px;font-weight:700;margin-bottom:6px">Cycle complete</div>' +
         '<div style="font-size:13px;color:var(--muted)">Every card reconciled, paid, and your balance sorted for this cycle.</div>' +
       '</div>' +
-      '<button onclick="finishPayFlow()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:16px">Done</button>';
+      '<button onclick="finishPayFlow()" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:14px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer;margin-top:16px">Done</button>';
   }
 
   el.innerHTML =
@@ -20935,7 +20959,7 @@ function showSavingsCelebration(prog) {
         '</div>' +
       '</div>' +
       '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:16px">📊 Head to <b>Insights</b> to see where your money went this cycle.</div>' +
-      '<button onclick="closeCelebration(\'savingsCelebrationModal\')" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Nice</button>' +
+      '<button onclick="closeCelebration(\'savingsCelebrationModal\')" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Nice</button>' +
     '</div>';
   document.body.appendChild(overlay);
   overlay.addEventListener('click', e => { if (e.target === overlay) closeCelebration('savingsCelebrationModal'); });
@@ -21016,10 +21040,10 @@ function showNewCycleCelebration(amount) {
       '<div style="font-size:18px;font-weight:800;margin-bottom:6px">You stayed under budget!</div>' +
       '<div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:16px">You finished last cycle with money to spare, and a fresh cycle starts today. Nice work. 👏</div>' +
       '<div style="background:var(--surface2);border-radius:12px;padding:14px;margin-bottom:16px">' +
-        '<div style="font-size:26px;font-weight:800;color:#34C759">' + fmt(amount) + '</div>' +
+        '<div style="font-size:26px;font-weight:800;color:var(--green)">' + fmt(amount) + '</div>' +
         '<div style="font-size:11px;color:var(--muted);margin-top:3px">left to spend when the cycle closed</div>' +
       '</div>' +
-      '<button onclick="closeCelebration(\'newCycleCelebrationModal\')" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Let’s go</button>' +
+      '<button onclick="closeCelebration(\'newCycleCelebrationModal\')" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Let’s go</button>' +
     '</div>';
   document.body.appendChild(overlay);
   overlay.addEventListener('click', e => { if (e.target === overlay) closeCelebration('newCycleCelebrationModal'); });
@@ -21144,12 +21168,12 @@ function showDuplicateSavingsRepairTool() {
       <div style="font-size:16px;font-weight:700;margin-bottom:4px">🔧 Duplicate savings deposits</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Found ${dupes.length} duplicate deposit${dupes.length!==1?'s':''} totalling <strong style="color:var(--red)">${fmt(total)}</strong> that double-debited your salary account.</div>
       <div style="background:var(--surface);border-radius:10px;padding:10px 12px;margin-bottom:16px">${rows}</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:18px">Removing these will restore <strong style="color:#34C759">${fmt(total)}</strong> to your salary account automatically — no manual entry needed.</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:18px">Removing these will restore <strong style="color:var(--green)">${fmt(total)}</strong> to your salary account automatically — no manual entry needed.</div>
       <div style="display:flex;gap:10px">
         <button onclick="document.getElementById('dupeSavingsModal').remove()"
           style="flex:1;padding:13px;border-radius:12px;border:1.5px solid var(--surface2);background:var(--surface);color:var(--text);font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer">Cancel</button>
         <button onclick="removeDuplicateSavingsDeposits()"
-          style="flex:2;padding:13px;border-radius:12px;border:none;background:#34C759;color:#fff;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">✅ Remove duplicates</button>
+          style="flex:2;padding:13px;border-radius:12px;border:none;background:var(--green);color:#fff;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">✅ Remove duplicates</button>
       </div>
     </div>`;
 
@@ -21512,7 +21536,7 @@ function showAdjustToBankModal(offsetAccountId) {
       '<div id="adjustBankPreview" style="font-size:12px;color:var(--muted);min-height:34px;line-height:1.45;margin-bottom:10px"></div>' +
       '<div style="display:flex;gap:8px">' +
         '<button onclick="document.getElementById(\'adjustBankModal\').remove()" style="flex:1;background:var(--surface2);color:var(--text);border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:600;font-family:var(--font);cursor:pointer">Cancel</button>' +
-        '<button id="adjustBankConfirm" data-aid="' + offsetAccountId + '" style="flex:1;background:var(--accent);color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Adjust</button>' +
+        '<button id="adjustBankConfirm" data-aid="' + offsetAccountId + '" style="flex:1;background:var(--accent);color:var(--on-accent);border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:700;font-family:var(--font);cursor:pointer">Adjust</button>' +
       '</div>' +
     '</div>';
   document.body.appendChild(overlay);
@@ -22512,7 +22536,7 @@ function openPayCCFromSalary(salaryAccountId, scopedCcId) {
     }
     if (breakdown.refundReturnsToSalary) {
       html += '<div style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:rgba(52,199,89,0.08)">' +
-        '<div style="font-size:11px;font-weight:700;color:#34C759">💸 ' + fmt(breakdown.refundReturnAmount) + ' refund returns to salary</div>' +
+        '<div style="font-size:11px;font-weight:700;color:var(--green)">💸 ' + fmt(breakdown.refundReturnAmount) + ' refund returns to salary</div>' +
         '<div style="font-size:10px;color:var(--muted);margin-top:2px;line-height:1.4">A refund on this card made your goals cover slightly more than the bill, so ' + fmt(breakdown.refundReturnAmount) + ' comes back to your salary. Nothing to fix — safe to pay.</div>' +
       '</div>';
     }
@@ -22530,11 +22554,11 @@ function openPayCCFromSalary(salaryAccountId, scopedCcId) {
     // Goal rows
     if (breakdown.contributions.length > 0) {
       html += '<div style="margin:8px 0;padding:8px 10px;background:rgba(52,199,89,0.08);border-radius:8px">';
-      html += '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#34C759;margin-bottom:6px">💚 From goals</div>';
+      html += '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--green);margin-bottom:6px">💚 From goals</div>';
       breakdown.contributions.forEach(c => {
-        html += '<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0"><span style="color:var(--text)">'+c.goalName+'</span><span style="color:#34C759;font-weight:600">-'+fmt(c.amount)+'</span></div>';
+        html += '<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0"><span style="color:var(--text)">'+c.goalName+'</span><span style="color:var(--green);font-weight:600">-'+fmt(c.amount)+'</span></div>';
       });
-      html += '<div style="border-top:1px solid rgba(52,199,89,0.2);margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">Total from goals</span><span style="font-weight:700;color:#34C759">-'+fmt(breakdown.goalTotal)+'</span></div>';
+      html += '<div style="border-top:1px solid rgba(52,199,89,0.2);margin-top:6px;padding-top:6px;display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">Total from goals</span><span style="font-weight:700;color:var(--green)">-'+fmt(breakdown.goalTotal)+'</span></div>';
       html += '</div>';
     }
     // Coverage shortfall warning: if goal-covered charges in this payment claim more
@@ -23063,7 +23087,7 @@ function renderAccounts() {
           '<div style="font-size:13px;font-weight:700;color:var(--orange);margin-bottom:4px">⚖️ Move reconciliation adjustment into a real pot</div>' +
           '<div style="font-size:12px;color:var(--muted);line-height:1.5">A ' + fmtB(_lb.balance) + ' adjustment is sitting in a separate bucket. Your offset is your goals plus salary, so this should live in one of them — otherwise that pot reads as more than you really have. Pick where it belongs:</div>' +
           '<select id="legacyBucketDest" style="width:100%;box-sizing:border-box;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:11px;font-size:14px;color:var(--text);font-family:inherit;margin-top:10px">' + salOpts + goalOpts + '</select>' +
-          '<button onclick=\"_doMigrateLegacyBucket()\" style="width:100%;margin-top:9px;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Move ' + fmtB(_lb.balance) + '</button>' +
+          '<button onclick=\"_doMigrateLegacyBucket()\" style="width:100%;margin-top:9px;background:var(--accent);color:var(--on-accent);border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Move ' + fmtB(_lb.balance) + '</button>' +
         '</div>';
       } else {
         window._offsetLegacyBucketBanner = false;
@@ -23090,7 +23114,7 @@ function renderAccounts() {
           '<div style="font-size:13px;font-weight:700;color:var(--orange);margin-bottom:4px">📅 ' + _sd.length + ' stale deferral' + (_sd.length!==1?'s':'') + ' (' + fmtB(_sdTotal) + ')</div>' +
           '<div style="font-size:12px;color:var(--muted);line-height:1.5">These charges are flagged as deferred to a future cycle, but they\u2019ve already been paid or appear on a statement you\u2019ve reconciled. Clearing puts them back in the cycle they belong to.</div>' +
           _sdRows +
-          '<button onclick="_doClearStaleDeferrals();renderContent();" style="width:100%;margin-top:10px;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Clear ' + _sd.length + ' stale deferral' + (_sd.length!==1?'s':'') + '</button>' +
+          '<button onclick="_doClearStaleDeferrals();renderContent();" style="width:100%;margin-top:10px;background:var(--accent);color:var(--on-accent);border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Clear ' + _sd.length + ' stale deferral' + (_sd.length!==1?'s':'') + '</button>' +
         '</div>';
       } else {
         window._offsetStaleDeferBanner = false;
@@ -23176,7 +23200,7 @@ function renderAccounts() {
             '<div style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.45">Marked as card payment but no card is set, so it\u2019s missing from pending-on-card. Assign the card it\u2019s really on:</div>' +
             '<div style="display:flex;gap:6px;margin-top:8px">' +
               '<select id="assignCard_' + c.id + '" style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px;font-size:13px;color:var(--text);font-family:inherit">' + opts + '</select>' +
-              '<button onclick="_doAssignCard(\'' + c.id + '\')" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Assign</button>' +
+              '<button onclick="_doAssignCard(\'' + c.id + '\')" style="background:var(--accent);color:var(--on-accent);border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Assign</button>' +
             '</div>' +
           '</div>';
         });
@@ -23279,7 +23303,7 @@ function renderAccounts() {
       h += '<div style="font-size:10px;color:var(--muted);margin-top:2px">nominal</div></div>';
       h += '<div style="background:var(--surface);border-radius:12px;padding:14px">';
       h += '<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px">Today\'s dollars</div>';
-      h += '<div style="font-size:20px;font-weight:800;color:#34C759">' + fmtB(retirementReal) + '</div>';
+      h += '<div style="font-size:20px;font-weight:800;color:var(--green)">' + fmtB(retirementReal) + '</div>';
       h += '<div style="font-size:10px;color:var(--muted);margin-top:2px">inflation-adjusted</div></div>';
       h += '</div>';
 
@@ -23354,7 +23378,7 @@ function renderAccounts() {
           h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">';
           h += '<div style="font-size:13px;font-weight:700">' + c.label + '</div>';
           h += '<div style="display:flex;align-items:center;gap:8px">';
-          h += '<div style="font-size:16px;font-weight:800;color:#34C759">+' + fmtB(c.net) + '</div>';
+          h += '<div style="font-size:16px;font-weight:800;color:var(--green)">+' + fmtB(c.net) + '</div>';
           h += '<button onclick="skipSuperContrib(\'' + c.id + '\')" title="Already landed another way — skip without adding to balance" style="width:22px;height:22px;border-radius:50%;background:var(--surface);border:1px solid var(--surface3);color:var(--muted);font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;padding:0">×</button>';
           h += '</div>';
           h += '</div>';
@@ -23364,7 +23388,7 @@ function renderAccounts() {
           h += '</div>';
           h += '<div style="display:flex;gap:8px">';
           h += '<button onclick="openEditSuperContrib(\'' + c.id + '\')" style="flex:1;background:var(--surface);color:var(--muted);border:1.5px solid var(--surface2);border-radius:8px;padding:8px;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer">✏️ Edit</button>';
-          h += '<button onclick="confirmSuperContrib(\'' + c.id + '\')" style="flex:2;background:#34C759;color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer">✓ Confirm & add to balance</button>';
+          h += '<button onclick="confirmSuperContrib(\'' + c.id + '\')" style="flex:2;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer">✓ Confirm & add to balance</button>';
           h += '</div></div>';
         });
         h += '</div>';
@@ -23380,7 +23404,7 @@ function renderAccounts() {
           h += '<span style="font-size:12px;color:var(--muted)">' + c.label + '</span>';
           h += isSkipped
             ? '<span style="font-size:11px;color:var(--muted);font-style:italic">Skipped</span>'
-            : '<span style="font-size:12px;font-weight:600;color:#34C759">+' + fmtB(c.net) + '</span>';
+            : '<span style="font-size:12px;font-weight:600;color:var(--green)">+' + fmtB(c.net) + '</span>';
           h += '</div>';
         });
         h += '</div>';
@@ -23580,7 +23604,7 @@ function renderAccounts() {
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
           '<div>' +
             (_savingsDone
-              ? '<div style="font-size:13px;font-weight:700;color:#34C759">✓ Savings funded</div>' +
+              ? '<div style="font-size:13px;font-weight:700;color:var(--green)">✓ Savings funded</div>' +
                 '<div style="font-size:11px;color:var(--muted);margin-top:2px">' + pendingPaid.length + ' paid this cycle · ' + fmtB(_paidTotal) + '</div>'
               : '<div style="font-size:13px;font-weight:700;color:var(--text)">⏳ Pending Savings payments</div>' +
                 '<div style="font-size:11px;color:var(--muted);margin-top:2px">' + pending.length + ' item' + (pending.length!==1?'s':'') + ' · ' + fmtB(pendingTotal) + '</div>') +
@@ -23588,7 +23612,7 @@ function renderAccounts() {
           (_savingsLocked
             ? '<div style="font-size:10px;font-weight:700;color:var(--muted);background:var(--surface2);border-radius:100px;padding:4px 10px;white-space:nowrap">🔒 Locked</div>'
             : _savingsDone
-              ? '<div style="font-size:10px;font-weight:700;color:#34C759;background:rgba(52,199,89,0.12);border-radius:100px;padding:4px 10px;white-space:nowrap">✓ Funded</div>'
+              ? '<div style="font-size:10px;font-weight:700;color:var(--green);background:rgba(52,199,89,0.12);border-radius:100px;padding:4px 10px;white-space:nowrap">✓ Funded</div>'
               : (ccAccts.length > 0
                   ? '<div style="text-align:right"><div style="font-size:10px;color:var(--muted)">Left after card</div><div style="font-size:14px;font-weight:800;color:' + (_leftAfterCard < 0 ? 'var(--red)' : '#34C759') + '">' + fmtB(_leftAfterCard) + '</div></div>'
                   : '')) +
@@ -23610,7 +23634,7 @@ function renderAccounts() {
           // user can hand-edit amounts to soak it up without re-running the distribute flow.
           pendingSavingsHtml += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:8px 10px;background:rgba(52,199,89,0.1);border-radius:8px">' +
               '<span style="font-size:11.5px;color:var(--muted);line-height:1.4">💰 Edit an amount to assign this to a goal, or leave it in your account.</span>' +
-              '<span style="font-size:13px;font-weight:800;color:#34C759;white-space:nowrap">' + fmtB(_unallocated) + '</span>' +
+              '<span style="font-size:13px;font-weight:800;color:var(--green);white-space:nowrap">' + fmtB(_unallocated) + '</span>' +
             '</div>';
         }
         pending.forEach((p, i) => {
@@ -23633,7 +23657,7 @@ function renderAccounts() {
                   '<button data-pid="' + p.id + '" onclick="editPendingAmount(this.dataset.pid)" style="font-size:11px;color:var(--muted);background:var(--surface2);border:none;border-radius:6px;padding:4px 8px;font-family:var(--font);cursor:pointer">✏️</button>' +
                   ((_needsDistribute && _cs.eligiblePending.includes(p))
                     ? '<button disabled title="Absorb the shortfall above first — this amount isn\'t final yet" style="font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:not-allowed;opacity:0.6">Pay</button>'
-                    : '<button data-pid="' + p.id + '" onclick="payPendingItem(this.dataset.pid)" style="font-size:11px;font-weight:600;color:#fff;background:var(--accent);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:pointer">Pay</button>') +
+                    : '<button data-pid="' + p.id + '" onclick="payPendingItem(this.dataset.pid)" style="font-size:11px;font-weight:600;color:var(--on-accent);background:var(--accent);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:pointer">Pay</button>') +
                   '<button data-pid="' + p.id + '" onclick="cancelPendingItem(this.dataset.pid)" style="font-size:11px;color:var(--red);background:none;border:none;cursor:pointer;padding:4px 6px;font-family:var(--font)">✕</button>' +
                 '</div>' +
               '</div>' +
@@ -23650,7 +23674,7 @@ function renderAccounts() {
             const dateLabel = dt.toLocaleDateString('en-AU', {day:'numeric', month:'short'});
             pendingSavingsHtml += '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:12px">' +
               '<span style="color:var(--muted)">' + (goal ? goal.icon + ' ' + goal.name : p.note||'Saving') + ' · ' + dateLabel + '</span>' +
-              '<span style="color:#34C759;font-weight:600">✓ ' + fmtB(p.paidAmount||p.amount) + '</span>' +
+              '<span style="color:var(--green);font-weight:600">✓ ' + fmtB(p.paidAmount||p.amount) + '</span>' +
             '</div>';
           });
           pendingSavingsHtml += '</div>';
@@ -23698,7 +23722,7 @@ function renderAccounts() {
                 '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:' + (_hasPrevUnsettled ? 'var(--red)' : 'var(--muted)') + '">' + (_isCurrentCycle ? 'Current Cycle Credit Card Balance' : 'Previous Cycle Credit Card Balance') + '</div>' +
                 '<div style="font-size:11px;color:var(--muted);margin-top:2px">' + _allCCExp.length + ' charge' + (_allCCExp.length!==1?'s':'') + (_allRefunds.length>0?' · ' + _allRefunds.length + ' refund'+(_allRefunds.length!==1?'s':''):'') + ' · before ' + _sce.toLocaleDateString('en-AU',{day:'numeric',month:'short'}) + '</div>' +
               '</div>' +
-              (_unsettledTotal > 0.01 ? '' : '<div style="font-size:10px;font-weight:700;color:#34C759;background:rgba(52,199,89,0.12);border-radius:100px;padding:4px 10px;white-space:nowrap">✓ Paid</div>') +
+              (_unsettledTotal > 0.01 ? '' : '<div style="font-size:10px;font-weight:700;color:var(--green);background:rgba(52,199,89,0.12);border-radius:100px;padding:4px 10px;white-space:nowrap">✓ Paid</div>') +
             '</div>';
 
           if (_unsettledTotal > 0.01) {
@@ -23709,7 +23733,7 @@ function renderAccounts() {
                 '<button data-ids="' + _unsettledIds.join(',') + '" data-ccids="' + ccAccts.map(a=>a.id).join(',') + '" data-ce="' + _sceStr + '" onclick="markCCCycleSettled(this.dataset.ids, this.dataset.ccids, this.dataset.ce)" style="flex:1;background:var(--surface2);color:var(--muted);border:none;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;font-family:var(--font);cursor:pointer">✓ Mark settled</button>' +
               '</div>';
           } else {
-            pendingCCHtml += '<div style="font-size:12px;color:#34C759;font-weight:600">✓ Settled · ' + fmtB(_totalCharges) + ' this cycle</div>';
+            pendingCCHtml += '<div style="font-size:12px;color:var(--green);font-weight:600">✓ Settled · ' + fmtB(_totalCharges) + ' this cycle</div>';
           }
 
           pendingCCHtml += '</div>';
@@ -23733,7 +23757,7 @@ function renderAccounts() {
       const _ccLine = (v) => Math.abs(v) < 0.005
         ? '<span style="font-weight:600;color:var(--muted)">' + fmtB(0) + '</span>'
         : (v < 0
-            ? '<span style="font-weight:600;color:#34C759">+' + fmtB(Math.abs(v)) + '</span>'
+            ? '<span style="font-weight:600;color:var(--green)">+' + fmtB(Math.abs(v)) + '</span>'
             : '<span style="font-weight:600;color:var(--red)">-' + fmtB(v) + '</span>');
 
       // ── Surplus distribution ──────────────────────────────────────────────
@@ -23753,8 +23777,8 @@ function renderAccounts() {
               '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">🏠 Mortgage (fixed)</span><span style="font-weight:600">-' + fmtB(_mortgageTotal) + '</span></div>' +
               '<div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--muted)">💼 Other savings</span><span style="font-weight:600">-' + fmtB(_eligibleTotal) + '</span></div>' +
               '<div style="border-top:1px solid rgba(52,199,89,0.2);margin-top:4px;padding-top:8px;display:flex;justify-content:space-between;font-size:13px">' +
-                '<span style="font-weight:700;color:#34C759">✅ Surplus</span>' +
-                '<span style="font-weight:800;color:#34C759">+' + fmtB(_surplus) + '</span>' +
+                '<span style="font-weight:700;color:var(--green)">✅ Surplus</span>' +
+                '<span style="font-weight:800;color:var(--green)">+' + fmtB(_surplus) + '</span>' +
               '</div>' +
             '</div>' +
             '<div style="background:var(--surface);border-radius:8px;padding:10px 12px;margin-bottom:12px">' +
@@ -23765,11 +23789,11 @@ function renderAccounts() {
                 return '<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-top:1px solid var(--surface2)">' +
                   '<span style="font-size:12px;color:var(--text)">' + name + '</span>' +
                   '<span style="font-size:12px"><span style="color:var(--muted);">' + fmtB(a.p.amount) + '</span>' +
-                  ' → <span style="font-weight:700;color:#34C759">' + fmtB(a.newAmount) + '</span></span>' +
+                  ' → <span style="font-weight:700;color:var(--green)">' + fmtB(a.newAmount) + '</span></span>' +
                 '</div>';
               }).join('') +
             '</div>' +
-            '<button data-additions="' + _addIds.replace(/"/g, '&quot;') + '" onclick="distributeSurplus(this.dataset.additions)" style="width:100%;background:#34C759;color:#fff;border:none;border-radius:10px;padding:12px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Distribute surplus to goals</button>' +
+            '<button data-additions="' + _addIds.replace(/"/g, '&quot;') + '" onclick="distributeSurplus(this.dataset.additions)" style="width:100%;background:var(--green);color:#fff;border:none;border-radius:10px;padding:12px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">Distribute surplus to goals</button>' +
           '</div>';
       }
 
@@ -24054,7 +24078,7 @@ function renderAccounts() {
           '<div style="font-size:13px;font-weight:700;color:var(--accent)">📋 Statement review in progress</div>' +
           '<div style="font-size:12px;color:var(--muted);margin-top:1px">' + remaining + ' item' + (remaining!==1?'s':'') + ' left to action</div>' +
         '</div>' +
-        '<button onclick="renderReconciliationReview()" style="flex-shrink:0;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">Continue</button>' +
+        '<button onclick="renderReconciliationReview()" style="flex-shrink:0;background:var(--accent);color:var(--on-accent);border:none;border-radius:8px;padding:9px 14px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">Continue</button>' +
       '</div>';
     }
 
@@ -24069,7 +24093,7 @@ function renderAccounts() {
           '<div style="font-size:13px;font-weight:700;color:var(--accent)">💳 Paying credit cards — in progress</div>' +
           '<div style="font-size:12px;color:var(--muted);margin-top:1px">' + stepLabel + '</div>' +
         '</div>' +
-        '<button onclick="renderPayCreditCardsFlow()" style="flex-shrink:0;background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">Continue</button>' +
+        '<button onclick="renderPayCreditCardsFlow()" style="flex-shrink:0;background:var(--accent);color:var(--on-accent);border:none;border-radius:8px;padding:9px 14px;font-size:12px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">Continue</button>' +
       '</div>';
     }
 
@@ -24092,13 +24116,13 @@ function renderAccounts() {
         '</div>';
       }
       html += '<div style="display:flex;gap:8px;margin-bottom:14px">' +
-        '<button onclick="openCCRefund(\'' + acct.id + '\')" style="background:rgba(52,199,89,0.1);color:#34C759;border:2px solid rgba(52,199,89,0.2);border-radius:10px;padding:12px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">↩ Refund</button>' +
+        '<button onclick="openCCRefund(\'' + acct.id + '\')" style="background:rgba(52,199,89,0.1);color:var(--green);border:2px solid rgba(52,199,89,0.2);border-radius:10px;padding:12px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">↩ Refund</button>' +
         '<button onclick="openStatementUpload(\'' + acct.id + '\')" style="flex:1;background:var(--accent-dim);color:var(--accent);border:none;border-radius:10px;padding:12px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">📄 Reconcile statement</button>' +
         '<button onclick="openEditClosingBalance(\'' + acct.id + '\')" style="background:var(--surface2);color:var(--muted);border:none;border-radius:10px;padding:12px 14px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer;white-space:nowrap">✏️ Balance</button>' +
       '</div>';
     } else {
       html += '<div style="display:flex;gap:8px;margin-bottom:14px">' +
-        '<button onclick="openAddIncome(\'' + acct.id + '\')" style="flex:1;background:rgba(52,199,89,0.1);color:#34C759;border:2px solid rgba(52,199,89,0.3);border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">+ Income</button>' +
+        '<button onclick="openAddIncome(\'' + acct.id + '\')" style="flex:1;background:rgba(52,199,89,0.1);color:var(--green);border:2px solid rgba(52,199,89,0.3);border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">+ Income</button>' +
         '<button onclick="openAddTransfer(\'' + acct.id + '\')" style="flex:1;background:var(--accent-dim);color:var(--accent);border:none;border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">⇄ Transfer</button>' +
       '</div>';
     }
@@ -24110,8 +24134,8 @@ function renderAccounts() {
       if (upcomingIncome.length > 0) {
         recIncomeHtml = '<div style="background:rgba(52,199,89,0.06);border:1.5px solid rgba(52,199,89,0.2);border-radius:var(--r);padding:14px;margin-bottom:14px">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
-            '<div style="font-size:13px;font-weight:700;color:#34C759">🔁 Recurring income</div>' +
-            '<button onclick="openAddRecurringIncome(\'' + _viewingAccountId + '\')" style="background:none;border:none;color:#34C759;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer">+ Add</button>' +
+            '<div style="font-size:13px;font-weight:700;color:var(--green)">🔁 Recurring income</div>' +
+            '<button onclick="openAddRecurringIncome(\'' + _viewingAccountId + '\')" style="background:none;border:none;color:var(--green);font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer">+ Add</button>' +
           '</div>';
         upcomingIncome.forEach((r, i) => {
           const next = getRecIncomeNextDate(r);
@@ -24122,7 +24146,7 @@ function renderAccounts() {
               '<div style="font-size:13px;font-weight:500">' + r.name + '</div>' +
               '<div style="font-size:11px;color:var(--muted)">' + freqLabel + 'Next: ' + nextStr + '</div>' +
             '</div>' +
-            '<div style="font-size:13px;font-weight:700;color:#34C759">+' + fmtB(r.amount) + '</div>' +
+            '<div style="font-size:13px;font-weight:700;color:var(--green)">+' + fmtB(r.amount) + '</div>' +
           '</div>';
         });
         recIncomeHtml += '</div>';
@@ -24251,7 +24275,7 @@ function renderAccounts() {
   '</div>';
 
   html += '<div style="display:flex;gap:8px;margin-bottom:16px">' +
-    '<button onclick="openAddIncome()" style="flex:1;background:rgba(52,199,89,0.1);color:#34C759;border:2px solid rgba(52,199,89,0.3);border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">+ Income</button>' +
+    '<button onclick="openAddIncome()" style="flex:1;background:rgba(52,199,89,0.1);color:var(--green);border:2px solid rgba(52,199,89,0.3);border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">+ Income</button>' +
     '<button onclick="openAddTransfer()" style="flex:1;background:var(--accent-dim);color:var(--accent);border:none;border-radius:10px;padding:10px;font-size:13px;font-weight:700;font-family:var(--font);cursor:pointer">⇄ Transfer</button>' +
     '<button onclick="openAddRecurringIncome()" style="flex:1;background:var(--surface2);color:var(--muted);border:none;border-radius:10px;padding:10px;font-size:12px;font-weight:600;font-family:var(--font);cursor:pointer" title="Set up recurring income">🔁 Recurring</button>' +
   '</div>';
@@ -24285,7 +24309,7 @@ function renderAccounts() {
                 const _tOwed = Math.round((state.expenses||[]).filter(e => e.paymentAccountId===acct.id && !_tSIds.has(e.id)).reduce((s,e)=>s+e.amount,0)*100)/100;
                 return _tOwed > 0
                   ? '<div style="font-size:13px;font-weight:700;color:var(--red)">' + fmtB(_tOwed) + ' owed</div>'
-                  : '<div style="font-size:13px;font-weight:700;color:#34C759">All paid up</div>';
+                  : '<div style="font-size:13px;font-weight:700;color:var(--green)">All paid up</div>';
               })()
             : '<div style="font-size:16px;font-weight:700;color:' + (bal<0?'var(--red)':'var(--text)') + '">' + fmtB(bal) + '</div>' +
               (acct.type === 'offset' ? (() => {
@@ -24748,7 +24772,7 @@ function checkExpiryAlerts() {
         '</div>' +
       '</div>' +
       '<div style="max-height:50vh;overflow-y:auto;margin-bottom:14px">' + rows + '</div>' +
-      '<button onclick="switchTab(\'giftcards\');document.getElementById(\'expiryAlertSheet\').remove()" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px">Go to Wallet</button>' +
+      '<button onclick="switchTab(\'giftcards\');document.getElementById(\'expiryAlertSheet\').remove()" style="width:100%;background:var(--accent);color:var(--on-accent);border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:700;font-family:var(--font);cursor:pointer;margin-bottom:8px">Go to Wallet</button>' +
       '<button onclick="dismissExpiryAlert(\'' + alertKey.replace(/'/g,"\\'") + '\')" style="width:100%;background:none;border:none;color:var(--muted);padding:12px;font-size:14px;font-family:var(--font);cursor:pointer">Dismiss for today</button>' +
     '</div>';
 
@@ -25094,7 +25118,7 @@ function checkBackupNudge() {
       '<div style="font-size:11px;color:var(--muted);line-height:1.4">Your data is stored on this device only. Export a backup to keep it safe.</div>' +
     '</div>' +
     '<div style="display:flex;gap:6px;flex-shrink:0">' +
-      '<button onclick="exportBackup();dismissBackupNudge()" style="background:var(--accent);border:none;border-radius:8px;padding:7px 18px;font-size:12px;font-weight:700;color:#fff;cursor:pointer;font-family:var(--font);white-space:nowrap">Export now</button>' +
+      '<button onclick="exportBackup();dismissBackupNudge()" style="background:var(--accent);border:none;border-radius:8px;padding:7px 18px;font-size:12px;font-weight:700;color:var(--on-accent);cursor:pointer;font-family:var(--font);white-space:nowrap">Export now</button>' +
       '<button onclick="dismissBackupNudge()" style="background:var(--surface2);border:none;border-radius:8px;padding:7px 10px;font-size:12px;color:var(--muted);cursor:pointer;font-family:var(--font)">Later</button>' +
     '</div>';
   document.body.appendChild(banner);

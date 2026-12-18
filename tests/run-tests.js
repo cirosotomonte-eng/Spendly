@@ -602,6 +602,28 @@ await check('the four luxury families (oxblood, copper, graphite, stone) exist a
   assertEqual(distinct.size, 4, 'each luxury family must carry its own distinct accent');
 });
 
+await check('_onAccentColor picks dark text on pale accents and white on dark accents (WCAG 3:1)', () => {
+  assertEqual(ctx._onAccentColor('#c9a227'), '#1a1205', 'oxblood gold is pale → dark text');
+  assertEqual(ctx._onAccentColor('#d4af5a'), '#1a1205', 'gold is pale → dark text');
+  assertEqual(ctx._onAccentColor('#4F8EF7'), '#ffffff', 'blue clears 3:1 with white → white text (unchanged)');
+  assertEqual(ctx._onAccentColor('#2f6b4f'), '#ffffff', 'forest is dark → white text (unchanged)');
+});
+
+await check('applyTheme sets --on-accent and a mode-aware --green', () => {
+  ctx.state = buildMockState();
+  ctx.state.themeColor = 'oxblood';
+  ctx.state.themeMode = 'dark';
+  ctx.applyTheme();
+  const root = ctx.document.documentElement;
+  assertEqual(root.style.getPropertyValue('--on-accent'), '#1a1205', 'oxblood primary-button text must be dark');
+  const darkGreen = root.style.getPropertyValue('--green');
+  assertTrue(!!darkGreen, '--green must be set');
+  ctx.state.themeMode = 'light';
+  ctx.applyTheme();
+  const lightGreen = root.style.getPropertyValue('--green');
+  assertTrue(darkGreen !== lightGreen, 'the semantic green must adapt between light and dark mode');
+});
+
 await check('the SAME accent color is used in both light and dark mode for a given family', () => {
   ctx.state = buildMockState();
   ctx.state.themeColor = 'amber';
