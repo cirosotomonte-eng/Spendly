@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.171.0';
-const BUILD_TIME = '18 Dec 2026 1:55 PM AEDT';
+const APP_VERSION = '2.172.0';
+const BUILD_TIME = '18 Dec 2026 3:45 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -3160,6 +3160,30 @@ const COLOR_FAMILIES = {
     label: 'Forest', accent: '#2f6b4f', accentDim: 'rgba(47,107,79,0.10)',
     dark:  { bg:'#131611', surface:'#1a1e16', surface2:'#20251c', surface3:'#272d21', border:'#333a2b', text:'#ece9e0', muted:'#8c9080' },
     light: { bg:'#f3f0ea', surface:'#ffffff', surface2:'#ece8e0', surface3:'#e2ddd2', border:'#ddd7ca', text:'#211f1a', muted:'#8c8676' },
+  },
+  // ── Luxury palettes (v2.172.0) ──────────────────────────────────────────
+  // Deep, warm-toned darks with a single restrained metallic/jewel accent;
+  // light variants are warm cream/stone rather than stark white. Stone is the
+  // dedicated quiet-luxury light look.
+  oxblood: {
+    label: 'Oxblood', accent: '#c9a227', accentDim: 'rgba(201,162,39,0.14)',
+    dark:  { bg:'#1a0f12', surface:'#24161a', surface2:'#2c1b20', surface3:'#341f26', border:'#452a31', text:'#f4ece9', muted:'#a68a8d' },
+    light: { bg:'#f7f1f0', surface:'#fffdfd', surface2:'#f0e5e6', surface3:'#e7d9da', border:'#e0cccd', text:'#2a1a1d', muted:'#9a8084' },
+  },
+  copper: {
+    label: 'Copper', accent: '#b4622f', accentDim: 'rgba(180,98,47,0.14)',
+    dark:  { bg:'#16110e', surface:'#201913', surface2:'#28201a', surface3:'#302720', border:'#3e2f25', text:'#f3ede6', muted:'#9f9185' },
+    light: { bg:'#f6f1ea', surface:'#fffdf9', surface2:'#efe6da', surface3:'#e7dbcc', border:'#ddceba', text:'#241c14', muted:'#948778' },
+  },
+  graphite: {
+    label: 'Graphite', accent: '#8c8064', accentDim: 'rgba(140,128,100,0.16)',
+    dark:  { bg:'#141414', surface:'#1f1f1f', surface2:'#272727', surface3:'#2f2f2f', border:'#3a3a3a', text:'#f3f1ea', muted:'#8d8d88' },
+    light: { bg:'#f4f2ec', surface:'#fffffe', surface2:'#ece9e1', surface3:'#e2ded4', border:'#d8d3c6', text:'#1c1c1a', muted:'#85827a' },
+  },
+  stone: {
+    label: 'Stone', accent: '#8a6d3b', accentDim: 'rgba(138,109,59,0.14)',
+    dark:  { bg:'#16140f', surface:'#1e1b14', surface2:'#26221a', surface3:'#2e2920', border:'#3c362a', text:'#f1ede3', muted:'#978e7d' },
+    light: { bg:'#f3efe8', surface:'#ffffff', surface2:'#ece5da', surface3:'#e2dacb', border:'#dcd2c2', text:'#2a251d', muted:'#8a8073' },
   },
 };
 

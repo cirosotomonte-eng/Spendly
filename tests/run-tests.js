@@ -567,9 +567,9 @@ await check('renderAnalyticsForecast() does not throw when recurring expenses ex
 // ─────────────────────────────────────────────────────────────────────────
 console.log('\n── Appearance: color family and light/dark mode are independent axes ──');
 
-await check('COLOR_FAMILIES contains exactly 5 families, each with complete dark+light neutral sets', () => {
+await check('COLOR_FAMILIES contains exactly 9 families, each with complete dark+light neutral sets', () => {
   const keys = Object.keys(ctx.COLOR_FAMILIES);
-  assertEqual(keys.length, 5, 'should have exactly 5 color families');
+  assertEqual(keys.length, 9, 'should have exactly 9 color families (5 original + 4 luxury)');
   const neutralFields = ['bg', 'surface', 'surface2', 'surface3', 'border', 'text', 'muted'];
   keys.forEach(k => {
     const f = ctx.COLOR_FAMILIES[k];
@@ -580,6 +580,26 @@ await check('COLOR_FAMILIES contains exactly 5 families, each with complete dark
       });
     });
   });
+});
+
+await check('the four luxury families (oxblood, copper, graphite, stone) exist and apply distinct accents', () => {
+  const lux = ['oxblood', 'copper', 'graphite', 'stone'];
+  const accents = {};
+  lux.forEach(k => {
+    const f = ctx.COLOR_FAMILIES[k];
+    assertTrue(!!f, `luxury family "${k}" must exist`);
+    ctx.state = buildMockState();
+    ctx.state.themeColor = k;
+    ctx.state.themeMode = 'dark';
+    ctx.applyTheme();
+    const accent = ctx.document.documentElement.style.getPropertyValue('--accent');
+    assertEqual(accent, f.accent, `applyTheme must set the --accent for family "${k}"`);
+    // Luxury darks are genuinely deep/warm, not the generic near-black — guards against a palette regressing to the old flat values.
+    assertTrue(f.dark.bg !== '#0f0f0f', `luxury family "${k}" dark bg must not be the generic default near-black`);
+    accents[k] = accent;
+  });
+  const distinct = new Set(Object.values(accents));
+  assertEqual(distinct.size, 4, 'each luxury family must carry its own distinct accent');
 });
 
 await check('the SAME accent color is used in both light and dark mode for a given family', () => {
