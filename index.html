@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.168.0';
-const BUILD_TIME = '18 Dec 2026 1:08 PM AEDT';
+const APP_VERSION = '2.169.0';
+const BUILD_TIME = '18 Dec 2026 1:18 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -18761,6 +18761,29 @@ function fixCCOverpayment(ccAccountId) {
 }
 
 // ── Distribute shortfall across eligible savings pending items ─────────────
+// Propose how a cycle surplus is spread across the eligible (non-mortgage) pending savings.
+// Split by each goal's PLANNED (original) amount, not its current amount — a goal reduced to
+// $0 (e.g. by an earlier shortfall distribution) must still be able to receive surplus, or
+// the whole surplus is undistributable (empty proposal + a dead Distribute button). Falls back
+// to an equal split if nothing has a planned amount. Returns [{ p, addition, newAmount }].
+function computeSurplusAdditions(eligiblePending, surplus) {
+  const planned = (p) => (p.originalAmount != null ? p.originalAmount : p.amount) || 0;
+  const plannedTotal = Math.round((eligiblePending || []).reduce((s, p) => s + planned(p), 0) * 100) / 100;
+  const additions = (eligiblePending || []).map(p => {
+    const share = plannedTotal > 0 ? planned(p) / plannedTotal : 1 / eligiblePending.length;
+    const addition = Math.round(share * surplus * 100) / 100;
+    return { p, addition, newAmount: Math.round(((p.amount || 0) + addition) * 100) / 100 };
+  }).filter(a => a.addition > 0.005);
+  // Push any rounding remainder onto the first item so the additions sum exactly to the surplus.
+  const sumAdd = Math.round(additions.reduce((s, a) => s + a.addition, 0) * 100) / 100;
+  const diff = Math.round((surplus - sumAdd) * 100) / 100;
+  if (additions.length > 0 && Math.abs(diff) > 0) {
+    additions[0].addition = Math.round((additions[0].addition + diff) * 100) / 100;
+    additions[0].newAmount = Math.round(((additions[0].p.amount || 0) + additions[0].addition) * 100) / 100;
+  }
+  return additions;
+}
+
 function distributeSurplus(additionsJson) {
   try {
     const additions = JSON.parse(additionsJson);
@@ -23562,18 +23585,7 @@ function renderAccounts() {
       // ── Surplus distribution ──────────────────────────────────────────────
       const _surplus = _cs.surplus;
       if (_surplus > 0.01 && _eligiblePending.length > 0) {
-        const _surplusTotal = _eligibleTotal; // proportional base
-        const _additions = _eligiblePending.filter(p => p.amount > 0).map(p => {
-          const share = _surplusTotal > 0 ? p.amount / _surplusTotal : 1 / _eligiblePending.length;
-          return { p, addition: Math.round(share * _surplus * 100) / 100, newAmount: Math.round((p.amount + share * _surplus) * 100) / 100 };
-        });
-        // Correct rounding
-        const _sumAdd = Math.round(_additions.reduce((s,a) => s + a.addition, 0) * 100) / 100;
-        const _addDiff = Math.round((_surplus - _sumAdd) * 100) / 100;
-        if (_additions.length > 0 && Math.abs(_addDiff) > 0) {
-          _additions[0].addition = Math.round((_additions[0].addition + _addDiff) * 100) / 100;
-          _additions[0].newAmount = Math.round((_additions[0].p.amount + _additions[0].addition) * 100) / 100;
-        }
+        const _additions = computeSurplusAdditions(_eligiblePending, _surplus);
         const _addIds = JSON.stringify(_additions.map(a => ({ id: a.p.id, newAmount: a.newAmount })));
 
         _reconKind = 'surplus';

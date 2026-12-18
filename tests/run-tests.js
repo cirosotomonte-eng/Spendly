@@ -7316,6 +7316,30 @@ await check('Salary cycle card: CC line is signed (no "--$" double minus) and fu
   assertTrue(/🕒 Logged, bills next statement/.test(html), 'the future-charges reservation is shown so the total reconciles');
 });
 
+
+await check('computeSurplusAdditions distributes to goals by PLANNED amount, even when all current amounts are $0', () => {
+  // The user's case: goals were reduced to $0 by an earlier shortfall distribution, so the
+  // old splitter (keyed on current amount) proposed nothing and the Distribute button was dead.
+  const pending = [
+    { id: 'g1', amount: 0, originalAmount: 250 }, // Shares
+    { id: 'g2', amount: 0, originalAmount: 500 }, // Holidays
+    { id: 'g3', amount: 0, originalAmount: 250 }, // Council
+  ];
+  const adds = ctx.computeSurplusAdditions(pending, 1000);
+  assertEqual(adds.length, 3, 'all three zeroed goals receive a proposed addition');
+  const sum = Math.round(adds.reduce((s, a) => s + a.addition, 0) * 100) / 100;
+  assertEqual(sum, 1000, 'the additions sum exactly to the surplus');
+  const byId = Object.fromEntries(adds.map(a => [a.p.id, a]));
+  assertTrue(Math.abs(byId.g2.addition - 500) < 0.01, 'the $500-planned goal gets half (proportional to planned)');
+  assertTrue(Math.abs(byId.g1.newAmount - 250) < 0.01, 'newAmount = current ($0) + addition ($250)');
+  // Normal case (amounts already at plan) is unchanged: split proportional to amount.
+  const pending2 = [{ id: 'a', amount: 200, originalAmount: 200 }, { id: 'b', amount: 600, originalAmount: 600 }];
+  const adds2 = ctx.computeSurplusAdditions(pending2, 400);
+  const byId2 = Object.fromEntries(adds2.map(a => [a.p.id, a]));
+  assertTrue(Math.abs(byId2.a.addition - 100) < 0.01, 'proportional split preserved for funded goals (200/800 of 400)');
+  assertTrue(Math.abs(byId2.b.newAmount - 900) < 0.01, 'surplus adds on top of the planned amount (600 + 300)');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
