@@ -7353,6 +7353,57 @@ await check('Pending payments: a surplus no longer locks Pay (it is shown as una
     'the pending section surfaces the unallocated amount to hand-assign, without re-running distribute');
 });
 
+
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Pay CC: cover a salary shortfall from goals (regression) ──');
+
+await check('_capCCWithdrawals caps each goal at its balance and the total at the salary portion', () => {
+  ctx.state = buildMockState();
+  ctx.state.savingsDeposits = [
+    { id: 'd1', catId: 'gA', targetId: 'gA', amount: 150, date: ctx.todayStr(), type: 'deposit' },
+    { id: 'd2', catId: 'gB', targetId: 'gB', amount: 40,  date: ctx.todayStr(), type: 'deposit' },
+  ];
+  const r = ctx._capCCWithdrawals([{ goalId: 'gA', amount: 200 }, { goalId: 'gB', amount: 100 }], 170);
+  assertEqual(r.total, 170, 'total capped at the salary portion (170)');
+  assertEqual(r.applied[0].amount, 150, 'gA capped at its $150 balance');
+  assertEqual(r.applied[1].amount, 20, 'gB capped by the $20 of remaining salary-portion room');
+});
+
+await check('Paying a CC with a salary shortfall withdraws the top-up from goals, reduces the salary debit, conserves money, and reverses cleanly', () => {
+  ctx.state = buildMockState();
+  ctx.state.expenses = [];
+  ctx.state.ccPayments = [];
+  ctx.state.accountTransactions = [];
+  ctx.state.accounts.push({ id: 'sal', name: 'Salary', type: 'transaction', openingBalance: 100 });
+  ctx.state.accounts.push({ id: 'ccX', name: 'ANZ', type: 'credit' });
+  ctx.state.savingsCategories.push({ id: 'gA', name: 'A', status: 'active' });
+  ctx.state.savingsCategories.push({ id: 'gB', name: 'B', status: 'active' });
+  ctx.state.savingsDeposits = [
+    { id: 'dA', catId: 'gA', targetId: 'gA', amount: 150, date: ctx.todayStr(), type: 'deposit' },
+    { id: 'dB', catId: 'gB', targetId: 'gB', amount: 150, date: ctx.todayStr(), type: 'deposit' },
+  ];
+  ctx.saveState = function () {}; ctx.renderAccounts = function () {}; ctx.updateHeader = function () {}; ctx.showToast = function () {};
+  // The card's salary portion ($300) exceeds salary ($100) → short $200; cover it from goals.
+  ctx.window._ccPayModalData = [{ id: 'ccX', owed: 300, salaryTotal: 300, goalTotal: 0, contributions: [], unsettledIds: [], usingClosingBalance: false, goalTotalExceedsClosingBalance: false }];
+  ctx.window._ccPayGoals = [{ id: 'gA', name: 'A', bal: 150 }, { id: 'gB', name: 'B', bal: 150 }];
+  ctx.document.getElementById('ccwd_gA').value = '100';
+  ctx.document.getElementById('ccwd_gB').value = '100';
+  ctx.confirmPayCCFromSalary('sal');
+
+  const ccPay = ctx.state.ccPayments[ctx.state.ccPayments.length - 1];
+  assertTrue(!!ccPay, 'a CC payment was recorded');
+  const salTxn = ctx.state.accountTransactions.find(t => t.type === 'ccPayment' && t.ccPaymentId === ccPay.id);
+  assertTrue(!!salTxn && Math.abs(salTxn.amount - 100) < 0.01, 'salary debit reduced to $100 (300 − 200 from goals)');
+  const wds = ctx.state.savingsDeposits.filter(d => d.ccPaymentId === ccPay.id && d.type === 'withdrawal');
+  assertEqual(wds.length, 2, 'two goal withdrawals logged against the payment');
+  assertTrue(Math.abs(ctx.totalSavedForCat('gA') - 50) < 0.01, 'gA reduced $150 → $50');
+  assertTrue(Math.abs((salTxn.amount + 200) - 300) < 0.01, 'money conserved: $100 salary + $200 goals = $300 card');
+  // Reversing the payment must restore the goals (not leave them drained).
+  ctx._applyCCReversal(salTxn.id, 'ccX');
+  assertTrue(Math.abs(ctx.totalSavedForCat('gA') - 150) < 0.01, 'reversing the payment restores gA to $150');
+  assertEqual(ctx.state.savingsDeposits.filter(d => d.ccPaymentId === ccPay.id && d.type === 'withdrawal').length, 0, 'the top-up withdrawals are removed on reversal');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');
