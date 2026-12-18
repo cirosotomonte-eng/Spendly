@@ -7340,6 +7340,19 @@ await check('computeSurplusAdditions distributes to goals by PLANNED amount, eve
   assertTrue(Math.abs(byId2.b.newAmount - 900) < 0.01, 'surplus adds on top of the planned amount (600 + 300)');
 });
 
+
+await check('Pending payments: a surplus no longer locks Pay (it is shown as unallocated); only a shortfall blocks', () => {
+  const html = require('fs').readFileSync(APP_PATH, 'utf8');
+  assertTrue(/_needsDistribute = _cs\.surplus < -0\.01 && _cs\.eligiblePending\.length > 0/.test(html),
+    'only a shortfall (surplus < 0) locks Pay');
+  assertTrue(!/_needsDistribute = Math\.abs\(_cs\.surplus\)/.test(html),
+    'the old Math.abs lock — which also blocked on a surplus — is gone');
+  assertTrue(/_unallocated = _cs\.surplus > 0\.01/.test(html),
+    'a positive surplus is tracked as unallocated money for the pending section');
+  assertTrue(/Edit an amount to assign this to a goal/.test(html),
+    'the pending section surfaces the unallocated amount to hand-assign, without re-running distribute');
+});
+
 console.log(`\x1b[1mResults: ${pass} passed, ${fail} failed\x1b[0m`);
 if (fail > 0) {
   console.log('\nFailed tests:');

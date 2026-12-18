@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.169.0';
-const BUILD_TIME = '18 Dec 2026 1:18 PM AEDT';
+const APP_VERSION = '2.170.0';
+const BUILD_TIME = '18 Dec 2026 1:27 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -23413,14 +23413,15 @@ function renderAccounts() {
       }
       const _ccOwed = getSalaryCCOwed();
       const _cs = computeCycleSurplus(pending, balance, _sceStr, _salaryCycleOffset);
-      // When there's a surplus to add or a shortfall to absorb, the per-goal pending
-      // amounts aren't final yet — so paying now would pay the wrong figure. Lock Pay
-      // until the surplus/shortfall (Step 3-A) is distributed; if it's balanced, pay freely.
-      // Distribution only ever adjusts ELIGIBLE (non-mortgage) pending goals, so a
-      // surplus/shortfall only needs distributing when there are eligible items to
-      // adjust. If the only pending items are fixed (mortgage), there is nothing to
-      // distribute — never lock behind a step that can't run.
-      const _needsDistribute = Math.abs(_cs.surplus) > 0.01 && _cs.eligiblePending.length > 0;
+      // Only a SHORTFALL (goals allocated MORE than is available) blocks paying — you can't
+      // pay out money you don't have, so it must be absorbed first. A SURPLUS does NOT block:
+      // leftover money just sits unallocated, and the user is free to pay the amounts they've
+      // set and hand-edit others to soak it up (shown as "unallocated" below) rather than being
+      // forced back through the distribute flow after every manual edit.
+      // Distribution only ever adjusts ELIGIBLE (non-mortgage) pending goals, so this only
+      // applies when there are eligible items to adjust; fixed (mortgage) items never lock.
+      const _needsDistribute = _cs.surplus < -0.01 && _cs.eligiblePending.length > 0;
+      const _unallocated = _cs.surplus > 0.01 && _cs.eligiblePending.length > 0 ? _cs.surplus : 0;
       // Gate per-card, not on the summed owed: every card's closed statement must be
       // paid. Summing lets a refund/credit on one card mask an unpaid statement on
       // another — distribute/savings must stay locked while ANY required statement is
@@ -23455,9 +23456,16 @@ function renderAccounts() {
         if (_needsDistribute) {
           const _distBlocked = _anyCycleStatementUnsettled();
           const _distMsg = _distBlocked
-            ? 'Settle every card statement for this cycle first — once they’re all closed and paid you can ' + (_cs.surplus < 0 ? 'absorb the shortfall' : 'distribute the surplus') + ' and these amounts are final.'
-            : (_cs.surplus < 0 ? 'Absorb the shortfall above first' : 'Distribute the surplus above first') + ' — then these amounts are final and ready to pay.';
+            ? 'Settle every card statement for this cycle first — once they’re all closed and paid you can absorb the shortfall and these amounts are final.'
+            : 'Absorb the shortfall above first — then these amounts are final and ready to pay.';
           pendingSavingsHtml += '<div style="font-size:11.5px;color:var(--orange);line-height:1.5;display:flex;gap:6px;margin-bottom:8px;padding:8px 10px;background:rgba(240,168,96,0.1);border-radius:8px"><span>↑</span><span>' + _distMsg + '</span></div>';
+        } else if (_unallocated > 0.01) {
+          // A surplus doesn't block paying — just show how much is still free to assign, so the
+          // user can hand-edit amounts to soak it up without re-running the distribute flow.
+          pendingSavingsHtml += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:8px 10px;background:rgba(52,199,89,0.1);border-radius:8px">' +
+              '<span style="font-size:11.5px;color:var(--muted);line-height:1.4">💰 Edit an amount to assign this to a goal, or leave it in your account.</span>' +
+              '<span style="font-size:13px;font-weight:800;color:#34C759;white-space:nowrap">' + fmtB(_unallocated) + '</span>' +
+            '</div>';
         }
         pending.forEach((p, i) => {
           const goal = savingsCatById(p.goalId);
@@ -23478,7 +23486,7 @@ function renderAccounts() {
                   '</div>' +
                   '<button data-pid="' + p.id + '" onclick="editPendingAmount(this.dataset.pid)" style="font-size:11px;color:var(--muted);background:var(--surface2);border:none;border-radius:6px;padding:4px 8px;font-family:var(--font);cursor:pointer">✏️</button>' +
                   ((_needsDistribute && _cs.eligiblePending.includes(p))
-                    ? '<button disabled title="Distribute the surplus/shortfall above first — this amount isn\'t final yet" style="font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:not-allowed;opacity:0.6">Pay</button>'
+                    ? '<button disabled title="Absorb the shortfall above first — this amount isn\'t final yet" style="font-size:11px;font-weight:600;color:var(--muted);background:var(--surface2);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:not-allowed;opacity:0.6">Pay</button>'
                     : '<button data-pid="' + p.id + '" onclick="payPendingItem(this.dataset.pid)" style="font-size:11px;font-weight:600;color:#fff;background:var(--accent);border:none;border-radius:6px;padding:4px 10px;font-family:var(--font);cursor:pointer">Pay</button>') +
                   '<button data-pid="' + p.id + '" onclick="cancelPendingItem(this.dataset.pid)" style="font-size:11px;color:var(--red);background:none;border:none;cursor:pointer;padding:4px 6px;font-family:var(--font)">✕</button>' +
                 '</div>' +
