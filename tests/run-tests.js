@@ -649,6 +649,26 @@ await check('the background DOES change between light and dark mode for the same
   assertTrue(darkBg !== lightBg, 'the neutral background must actually differ between modes — that is the other half of the point');
 });
 
+// ─────────────────────────────────────────────────────────────────────────
+console.log('\n── Cycle navigation: viewing a non-current cycle is clearly signposted ──');
+
+await check('goToCurrentCycle() resets viewingCycleOffset to 0 from any past/future view', () => {
+  ctx.state = buildMockState();
+  ctx.state.viewingCycleOffset = -3;
+  try { ctx.goToCurrentCycle(); } catch (e) { /* DOM render is stubbed; the offset reset is the invariant */ }
+  assertEqual(ctx.state.viewingCycleOffset, 0, 'must snap back to the live cycle');
+});
+
+await check('a past cycle is labelled as a final result, not "Left to spend" (header guard)', () => {
+  const src = require('fs').readFileSync(APP_PATH, 'utf8');
+  // The headline must switch to an over/under "past cycle, final result" label when _hdrOffset < 0,
+  // so a closed month's over/under can never be mistaken for current spendable budget.
+  assertTrue(/_hdrOffset < 0 && budget > 0/.test(src), 'updateHeader must have a dedicated past-cycle headline branch');
+  assertTrue(/past cycle, final result/.test(src), 'past-cycle headline must be labelled "past cycle, final result"');
+  // And the cycle nav must show a tappable position pill that calls goToCurrentCycle().
+  assertTrue(/goToCurrentCycle\(\)/.test(src) && /tap for current/.test(src), 'off-cycle views must show a "tap for current" pill wired to goToCurrentCycle()');
+});
+
 await check('mode "auto" resolves via system preference (matchMedia), not a fixed mode', () => {
   ctx.state = buildMockState();
   ctx.state.themeColor = 'blue';

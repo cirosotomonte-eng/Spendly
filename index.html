@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.173.0';
-const BUILD_TIME = '18 Dec 2026 4:15 PM AEDT';
+const APP_VERSION = '2.174.0';
+const BUILD_TIME = '30 Dec 2026 3:17 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -4187,6 +4187,15 @@ function navigateCycle(delta) {
   updateHeader();
   renderContent();
 }
+// Jump straight back to the current (live) cycle from any past/future view.
+function goToCurrentCycle() {
+  if ((state.viewingCycleOffset || 0) === 0) return;
+  state.viewingCycleOffset = 0;
+  const fab = document.getElementById('fab');
+  if (fab) fab.style.display = (state.currentTab === 'calendar') ? 'none' : '';
+  updateHeader();
+  renderContent();
+}
 
 // ── Header ────────────────────────────────────────────────────────────────────
 // ── Daily greeting & quote ────────────────────────────────────────────────────
@@ -4733,8 +4742,22 @@ function updateHeader() {
   // Cycle label + meta bar
   const { cycleStart, cycleEnd } = getCycleRange();
   const opts = { day:'numeric', month:'short' };
-  document.getElementById('cycleLabel').textContent =
-    cycleStart.toLocaleDateString('en-AU', opts) + ' – ' + cycleEnd.toLocaleDateString('en-AU', opts);
+  const _cycleDates = cycleStart.toLocaleDateString('en-AU', opts) + ' – ' + cycleEnd.toLocaleDateString('en-AU', opts);
+  const _navOffset = state.viewingCycleOffset || 0;
+  const _cycleLabelEl = document.getElementById('cycleLabel');
+  if (_cycleLabelEl) {
+    // When viewing anything other than the live cycle, make it unmistakable — a
+    // coloured pill saying which way you've navigated, tappable to jump back.
+    // Otherwise a closed month's over/under reads like current spendable budget.
+    if (_navOffset !== 0) {
+      const _posText = _navOffset < 0 ? 'Past cycle' : 'Future cycle';
+      _cycleLabelEl.innerHTML = _cycleDates +
+        '<span onclick="goToCurrentCycle()" style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--accent-dim);color:var(--accent);font-size:10px;font-weight:700;cursor:pointer;vertical-align:middle;white-space:nowrap">' +
+        _posText + ' · tap for current</span>';
+    } else {
+      _cycleLabelEl.textContent = _cycleDates;
+    }
+  }
   document.getElementById('nextCycleBtn').disabled = (state.viewingCycleOffset || 0) >= (state.maxFutureCycles || 6);
 
   const metaEl = document.getElementById('cycleNavMeta');
@@ -4781,6 +4804,13 @@ function updateHeader() {
       remainEl.style.color = free < 0 ? 'var(--red)' : free < budget * 0.15 ? 'var(--orange)' : 'var(--text)';
     }
     if (remainLabelEl) remainLabelEl.innerHTML = '<span style="font-size:10px;color:var(--muted)">Projected free · future cycle</span>';
+  } else if (_hdrOffset < 0 && budget > 0) {
+    // Past, closed cycle — this is a final over/under result, NOT money you can still
+    // spend. Label it so it can't be mistaken for the current cycle's spendable budget.
+    remainEl.textContent = (remain < 0 ? '-' : '') + fmt(Math.abs(remain));
+    remainEl.style.color = remain < 0 ? 'var(--red)' : '#34C759';
+    if (remainLabelEl) remainLabelEl.innerHTML = (remain < 0 ? 'Over budget' : 'Under budget') +
+      '<span style="font-size:10px;color:var(--muted);font-weight:400"> · past cycle, final result</span>';
   } else if (budget > 0) {
     remainEl.textContent = (remain < 0 ? '-' : '') + fmt(Math.abs(remain));
     remainEl.style.color = remain < 0 ? 'var(--red)' : remain < budget * 0.15 ? 'var(--orange)' : 'var(--text)';
