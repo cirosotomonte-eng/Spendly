@@ -661,6 +661,17 @@ await check('isFireworksSeason() is true only across 31 Dec – 5 Jan inclusive'
   assertTrue(ctx.isFireworksSeason(new Date(2026, 11, 31)) && ctx.isFireworksSeason(new Date(2027, 0, 1)), 'window must cross the new year');
 });
 
+await check('Christmas festive season steps aside during the fireworks window (no snow/Santa hat on 31 Dec)', () => {
+  assertTrue(ctx.isFestiveSeason(new Date(2026, 11, 15)), 'mid-December is festive (snow + Santa hat)');
+  assertTrue(ctx.isFestiveSeason(new Date(2026, 11, 24)), 'Christmas Eve is festive');
+  assertTrue(!ctx.isFestiveSeason(new Date(2026, 11, 31)), 'New Year\'s Eve must NOT be festive — snow and Santa hat off');
+  assertTrue(!ctx.isFestiveSeason(new Date(2027, 0, 3)), 'early January is neither festive nor (its own month) December');
+  // The 2027 hat and its window class must exist and be driven by the fireworks window.
+  const src = require('fs').readFileSync(APP_PATH, 'utf8');
+  assertTrue(/class="nye-hat"/.test(src) && />2027<\/text>/.test(src), 'a "2027" hat must be present on the logo');
+  assertTrue(/classList\.toggle\('nye',\s*isFireworksSeason\(\)\)/.test(src), 'the nye window class must be toggled by isFireworksSeason()');
+});
+
 await check('goToCurrentCycle() resets viewingCycleOffset to 0 from any past/future view', () => {
   ctx.state = buildMockState();
   ctx.state.viewingCycleOffset = -3;
@@ -6744,8 +6755,11 @@ await check('festive branding is gated to December and reverts automatically oth
   assertTrue(typeof ctx.isFestiveSeason === 'function', 'isFestiveSeason() must exist');
   const fs = require('fs'); const html = fs.readFileSync(APP_PATH, 'utf8');
   // Must key off December (month index 11), not a hardcoded always-on flag.
-  assertTrue(/function isFestiveSeason\(\)\s*\{[\s\S]*?getMonth\(\)\s*===\s*11/.test(html),
+  assertTrue(/function isFestiveSeason\(\w*\)\s*\{[\s\S]*?getMonth\(\)\s*===\s*11/.test(html),
     'isFestiveSeason must check getMonth()===11 so it switches off outside December');
+  // …but it must also step aside for the New Year fireworks window (so 31 Dec isn't snowy/Santa-hatted).
+  assertTrue(/function isFestiveSeason\(\w*\)\s*\{[\s\S]*?!\s*isFireworksSeason\(/.test(html),
+    'isFestiveSeason must exclude the fireworks window');
   // applyFestiveBranding toggles the class by the season (so Jan reverts), never force-on.
   assertTrue(/classList\.toggle\('festive',\s*isFestiveSeason\(\)\)/.test(html),
     'the festive class must be TOGGLED by the season, so it clears itself on 1 Jan');

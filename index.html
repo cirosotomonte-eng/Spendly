@@ -26,8 +26,8 @@ const SPENDLY_MODE = 'cloud';
 // derive its cache name and reported version from the SAME constants the app uses.
 // Previously the worker carried its own hardcoded version that was never bumped,
 // so its cache name never changed and its version never matched the running app.
-const APP_VERSION = '2.175.0';
-const BUILD_TIME = '31 Dec 2026 12:56 PM AEDT';
+const APP_VERSION = '2.176.0';
+const BUILD_TIME = '31 Dec 2026 1:06 PM AEDT';
 // Max characters shown for a statement merchant name in the reconciliation review.
 // Display-only: the full name is always kept on the data and used when the charge is added.
 const RECONCILE_NAME_DISPLAY_MAX = 10;
@@ -592,6 +592,9 @@ async function applyUpdate() {
 <style>
   .festive-hat{display:none;position:absolute;z-index:6;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
   html.festive .festive-hat{display:block}
+  /* New Year "2027" party hat — shown in the fireworks window (31 Dec–5 Jan) in place of the Santa hat. */
+  .nye-hat{display:none;position:absolute;z-index:6;pointer-events:none;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+  html.nye .nye-hat{display:block}
   .snow-layer{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none}
   html.festive .snow-layer{display:block}
   .snow-layer span{position:absolute;top:-16px;color:#fff;opacity:.7;animation:snowFall linear infinite;will-change:transform}
@@ -627,7 +630,7 @@ async function applyUpdate() {
 <div id="welcomeScreen" style="display:none;opacity:0;" data-ready="false">
   <!-- Page 1: Splash -->
   <div id="wbPage1" style="display:flex;flex-direction:column;align-items:center;width:100%">
-    <div class="wb-logo" id="wbLogo"><span style="position:relative;display:inline-block">💚<svg class="festive-hat" viewBox="0 0 40 34" width="34" style="top:0;right:-9px;transform:rotate(16deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg></span></div>
+    <div class="wb-logo" id="wbLogo"><span style="position:relative;display:inline-block">💚<svg class="festive-hat" viewBox="0 0 40 34" width="34" style="top:0;right:-9px;transform:rotate(16deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg><svg class="nye-hat" viewBox="0 0 48 46" width="34" style="top:-4px;right:-11px;transform:rotate(16deg)"><polygon points="24,4 40,41 8,41" fill="#7b4fd0"/><circle cx="24" cy="4" r="4.5" fill="#ffd54a"/><circle cx="19" cy="24" r="1.6" fill="#ffd54a"/><circle cx="29" cy="20" r="1.6" fill="#8ad6ff"/><circle cx="26" cy="31" r="1.6" fill="#ff8ac0"/><text x="24" y="39" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="8.5" font-weight="700" fill="#fff">2027</text></svg></span></div>
     <div class="wb-title" id="wbTitle">Spendly</div>
     <div class="wb-desc" id="wbDesc">Your personal finance companion.<br>Track spending, hit savings goals, and keep more of your money.</div>
     <div class="wb-features" id="wbFeatures">
@@ -909,7 +912,7 @@ async function applyUpdate() {
       <!-- Emoji, no box -->
       <div style="font-size:42px;line-height:1;position:relative;z-index:1">💚</div>
       <!-- Santa hat (December only) -->
-      <svg class="festive-hat" viewBox="0 0 40 34" width="40" style="top:14px;right:22px;transform:rotate(14deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg>
+      <svg class="festive-hat" viewBox="0 0 40 34" width="40" style="top:14px;right:22px;transform:rotate(14deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg><svg class="nye-hat" viewBox="0 0 48 46" width="40" style="top:8px;right:20px;transform:rotate(14deg)"><polygon points="24,4 40,41 8,41" fill="#7b4fd0"/><circle cx="24" cy="4" r="4.5" fill="#ffd54a"/><circle cx="19" cy="24" r="1.6" fill="#ffd54a"/><circle cx="29" cy="20" r="1.6" fill="#8ad6ff"/><circle cx="26" cy="31" r="1.6" fill="#ff8ac0"/><text x="24" y="39" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="8.5" font-weight="700" fill="#fff">2027</text></svg>
     </div>
 
     <!-- App name -->
@@ -937,7 +940,7 @@ async function applyUpdate() {
 
 <!-- Auth screen -->
 <div id="authScreen" class="hidden">
-  <div class="auth-logo"><span style="position:relative;display:inline-block">💚<svg class="festive-hat" viewBox="0 0 40 34" width="29" style="top:5px;right:5px;transform:rotate(15deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg></span></div>
+  <div class="auth-logo"><span style="position:relative;display:inline-block">💚<svg class="festive-hat" viewBox="0 0 40 34" width="29" style="top:5px;right:5px;transform:rotate(15deg)"><path d="M4 26 C8 10 24 2 36 8 C30 10 20 16 12 28 Z" fill="#e3342f"/><ellipse cx="9" cy="27" rx="9" ry="4.5" fill="#fff"/><circle cx="36" cy="7" r="4.5" fill="#fff"/></svg><svg class="nye-hat" viewBox="0 0 48 46" width="29" style="top:1px;right:3px;transform:rotate(15deg)"><polygon points="24,4 40,41 8,41" fill="#7b4fd0"/><circle cx="24" cy="4" r="4.5" fill="#ffd54a"/><circle cx="19" cy="24" r="1.6" fill="#ffd54a"/><circle cx="29" cy="20" r="1.6" fill="#8ad6ff"/><circle cx="26" cy="31" r="1.6" fill="#ff8ac0"/><text x="24" y="39" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="8.5" font-weight="700" fill="#fff">2027</text></svg></span></div>
   <div class="auth-title">Spendly</div>
   <div class="auth-sub">Your personal finance companion.<br>Sign in to access your data.</div>
   <div class="auth-tabs">
@@ -3589,10 +3592,11 @@ function todayStr() {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
 }
-// Festive branding is on through December and reverts automatically on 1 Jan.
-// (Drives the Christmas LOGO treatment — Santa hat, candy-cane arc, splash snow.)
-function isFestiveSeason() {
-  try { return new Date().getMonth() === 11; } catch (_) { return false; }
+// Festive (Christmas) branding runs through December but steps aside for the New Year
+// fireworks window (31 Dec – 5 Jan): once Christmas has passed we don't want the Santa
+// hat, candy-cane arc or snow — the 2027 hat and fireworks take over instead.
+function isFestiveSeason(d) {
+  try { d = d || new Date(); return d.getMonth() === 11 && !isFireworksSeason(d); } catch (_) { return false; }
 }
 
 // Gregorian Easter Sunday (Meeus/Jones/Butcher) — used to place the moving Easter window.
@@ -3735,6 +3739,8 @@ function _seedSnow(el, n) { _seedDecor(el, n, '❄', '#ffffff', 0.55); }
 function applyFestiveBranding() {
   try {
     document.documentElement.classList.toggle('festive', isFestiveSeason());
+    // New Year window: swaps the Santa hat for the 2027 hat (fireworks are handled separately).
+    document.documentElement.classList.toggle('nye', isFireworksSeason());
     if (isFestiveSeason()) _seedSnow(document.getElementById('launchSnow'), 16);
 
     const occ = getActiveOccasion();
