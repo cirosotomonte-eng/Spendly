@@ -652,6 +652,15 @@ await check('the background DOES change between light and dark mode for the same
 // ─────────────────────────────────────────────────────────────────────────
 console.log('\n── Cycle navigation: viewing a non-current cycle is clearly signposted ──');
 
+await check('isFireworksSeason() is true only across 31 Dec – 5 Jan inclusive', () => {
+  const on = [[11, 31], [0, 1], [0, 3], [0, 5]];
+  const off = [[11, 24], [11, 25], [11, 30], [0, 6], [0, 15], [10, 31], [1, 1]];
+  on.forEach(([m, day]) => assertTrue(ctx.isFireworksSeason(new Date(2026, m, day)), `should be ON for month ${m} day ${day}`));
+  off.forEach(([m, day]) => assertTrue(!ctx.isFireworksSeason(new Date(2027, m, day)), `should be OFF for month ${m} day ${day}`));
+  // Spans the year boundary: 31 Dec one year and 1 Jan the next are both in-window.
+  assertTrue(ctx.isFireworksSeason(new Date(2026, 11, 31)) && ctx.isFireworksSeason(new Date(2027, 0, 1)), 'window must cross the new year');
+});
+
 await check('goToCurrentCycle() resets viewingCycleOffset to 0 from any past/future view', () => {
   ctx.state = buildMockState();
   ctx.state.viewingCycleOffset = -3;
